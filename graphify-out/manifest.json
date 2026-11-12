@@ -246,9 +246,9 @@
     "semantic_hash": "966597244d1a185ab8dacd40990a869c"
   },
   "lib/core/models/task_model.dart": {
-    "mtime": 1793648626.5072222,
-    "seen": 1793649671.9138284,
-    "ast_hash": "149daeb59c3277cceb9f1dbd41c7cc7b",
+    "mtime": 1793823267.4946263,
+    "seen": 1793830308.2595186,
+    "ast_hash": "7aff58bac75bbd8c3f2f1579b33e18d0",
     "semantic_hash": ""
   },
   "lib/core/models/task_status_option.dart": {
@@ -318,15 +318,15 @@
     "semantic_hash": "7dbaa58d9bf8c5258a105d608df09da5"
   },
   "lib/core/repositories/client_repository.dart": {
-    "mtime": 1793203286.9331176,
-    "seen": 1793460547.600893,
-    "ast_hash": "ffc4168cbb3d4fdf4d2a440ffc9f48f6",
-    "semantic_hash": "ffc4168cbb3d4fdf4d2a440ffc9f48f6"
+    "mtime": 1793824309.3121195,
+    "seen": 1793830308.2595732,
+    "ast_hash": "90220347434b6ac69b4d7ff8439cc7e0",
+    "semantic_hash": ""
   },
   "lib/core/repositories/company_ledger_repository.dart": {
-    "mtime": 1793525882.338523,
-    "seen": 1793527024.0650873,
-    "ast_hash": "66b6567ca5f2d6ed2fb1400e4e0bc228",
+    "mtime": 1793824069.5696647,
+    "seen": 1793830308.2595773,
+    "ast_hash": "c7635d289ec59ab12172072b5d5f6fd5",
     "semantic_hash": ""
   },
   "lib/core/repositories/dashboard_repository.dart": {
@@ -378,9 +378,9 @@
     "semantic_hash": "8ef43219a9d6875197c95188a9ba47ac"
   },
   "lib/core/repositories/task_repository.dart": {
-    "mtime": 1793644824.702043,
-    "seen": 1793649671.9139338,
-    "ast_hash": "4e46667d63c55dfe313a4d195144a83c",
+    "mtime": 1793823008.0670147,
+    "seen": 1793830308.259622,
+    "ast_hash": "ea42ab14532aa483615141311cb5fd0f",
     "semantic_hash": ""
   },
   "lib/core/repositories/task_status_options_repository.dart": {
@@ -408,9 +408,9 @@
     "semantic_hash": "af17ad3cb3d3d1f2e9c3bb9181bc226b"
   },
   "lib/core/router/app_router.dart": {
-    "mtime": 1793485806.6168702,
-    "seen": 1793520734.716795,
-    "ast_hash": "b56f29ff2db970a55ae6cfdf0583f9c2",
+    "mtime": 1793828401.346392,
+    "seen": 1793830308.259645,
+    "ast_hash": "52e30627fa5d94a4b6410b57bac044be",
     "semantic_hash": ""
   },
   "lib/core/router/app_routes.dart": {
@@ -420,16 +420,16 @@
     "semantic_hash": ""
   },
   "lib/core/router/workspace_routing.dart": {
-    "mtime": 1793532359.212433,
-    "seen": 1793534091.6579974,
-    "ast_hash": "eabbf8afdc36f61accccf963a1f69267",
+    "mtime": 1793826610.6554697,
+    "seen": 1793830308.2596636,
+    "ast_hash": "080c2e4ab1fb874402e4d4836df7411d",
     "semantic_hash": ""
   },
   "lib/core/services/apk_update_service.dart": {
-    "mtime": 1792346652.6484113,
-    "seen": 1793460547.600924,
-    "ast_hash": "5ef43ff43641562a9c713390bbdcaaa6",
-    "semantic_hash": "5ef43ff43641562a9c713390bbdcaaa6"
+    "mtime": 1793725593.7380235,
+    "seen": 1793830308.2596686,
+    "ast_hash": "8364f9859efe7b15e67a8057043f1bec",
+    "semantic_hash": ""
   },
   "lib/core/services/biometric_service.dart": {
     "mtime": 1788445776.520651,
@@ -450,10 +450,10 @@
     "semantic_hash": "57daf76fac4b51d2d66ccab037fc7d7b"
   },
   "lib/core/services/local_notification_service.dart": {
-    "mtime": 1788445776.5216513,
-    "seen": 1793460547.6009305,
-    "ast_hash": "d8ae20c5544cd8409772f59b988a2e8a",
-    "semantic_hash": "d8ae20c5544cd8409772f59b988a2e8a"
+    "mtime": 1793809498.064713,
+    "seen": 1793830308.2596865,
+    "ast_hash": "55efcb973cf977db003652f49e0f4147",
+    "semantic_hash": ""
   },
   "lib/core/services/montage_task_filter.dart": {
     "mtime": 1792508440.319131,
@@ -486,10 +486,10 @@
     "semantic_hash": "e941e4a0389185745f3239338d75b5c1"
   },
   "lib/core/services/push_notification_service.dart": {
-    "mtime": 1788445776.5226502,
-    "seen": 1793460547.600941,
-    "ast_hash": "88b2005f45503c46e0181e0b0d5dc344",
-    "semantic_hash": "88b2005f45503c46e0181e0b0d5dc344"
+    "mtime": 1793809510.5517814,
+    "seen": 1793830308.2597148,
+    "ast_hash": "0523d0bcf42a1173e4971fe1d83d3b54",
+    "semantic_hash": ""
   },
   "lib/core/services/realtime_service.dart": {
     "mtime": 1792346652.572335,
@@ -648,10 +648,10 @@
     "semantic_hash": "1a0d8d34e90b8b02c938f1679606c8a8"
   },
   "lib/features/calendar/calendar_screen.dart": {
-    "mtime": 1793203601.7729063,
-    "seen": 1793460547.6009924,
-    "ast_hash": "bae59f7f20c4b83e0ecdbc4eca6e99cb",
-    "semantic_hash": "bae59f7f20c4b83e0ecdbc4eca6e99cb"
+    "mtime": 1793826124.6271758,
+    "seen": 1793830308.2598462,
+    "ast_hash": "1b574956f0648c3310773d4a98a17159",
+    "semantic_hash": ""
   },
   "lib/features/calendar/enhanced_calendar_screen.dart": {
     "mtime": 1784224552.0636947,
@@ -690,9 +690,9 @@
     "semantic_hash": "8b287d41b629cf1bdbd383ca09c003e8"
   },
   "lib/features/expenses/daily_expenses_screen.dart": {
-    "mtime": 1793525899.2254019,
-    "seen": 1793527024.0656877,
-    "ast_hash": "e3024710df161d218fdbfc408e722ec9",
+    "mtime": 1793824077.7894921,
+    "seen": 1793830308.259893,
+    "ast_hash": "d4dcbe8606070672084f2f6b4605a2b5",
     "semantic_hash": ""
   },
   "lib/features/finance/department_revenue_sheet_screen.dart": {
@@ -720,10 +720,10 @@
     "semantic_hash": "0803670ef25821a73537543f57725387"
   },
   "lib/features/settings/settings_screen.dart": {
-    "mtime": 1792932133.4097831,
-    "seen": 1793460547.6010156,
-    "ast_hash": "ea4a7ccf10fc6e807ca4f5a6d4cd6331",
-    "semantic_hash": "ea4a7ccf10fc6e807ca4f5a6d4cd6331"
+    "mtime": 1793725597.4626582,
+    "seen": 1793830308.2599292,
+    "ast_hash": "355c3e5a172ea276bb2403d0619e9b68",
+    "semantic_hash": ""
   },
   "lib/features/splash/splash_screen.dart": {
     "mtime": 1785955106.3356073,
@@ -780,9 +780,9 @@
     "semantic_hash": "32df7582a3fb6915e8ab3f0fb23832fe"
   },
   "lib/features/tasks/task_board_screen.dart": {
-    "mtime": 1793649229.2992182,
-    "seen": 1793649671.9142835,
-    "ast_hash": "300f784f192936aeff004fc732027228",
+    "mtime": 1793823236.283918,
+    "seen": 1793830308.2599754,
+    "ast_hash": "40ec5a97a38df2c3d9b5f8d48d8ec3bf",
     "semantic_hash": ""
   },
   "lib/features/tasks/task_detail_screen.dart": {
@@ -792,9 +792,9 @@
     "semantic_hash": "5c88a172d5e50d651e473e42286da5f1"
   },
   "lib/features/tasks/task_detail_sheet.dart": {
-    "mtime": 1793644481.0693765,
-    "seen": 1793649671.9142923,
-    "ast_hash": "e3a93eae5aacae8a92be90ba97eb3cf9",
+    "mtime": 1793823252.526945,
+    "seen": 1793830308.2599845,
+    "ast_hash": "69c9b710138d6e0f82a92fabdb0f25f7",
     "semantic_hash": ""
   },
   "lib/features/tasks/task_month_visibility.dart": {
@@ -900,8 +900,8 @@
     "semantic_hash": "a0359785da1559cdfc5bad05409116f6"
   },
   "skills-lock.json": {
-    "mtime": 1792623565.0565653,
-    "seen": 1793460547.6010702,
+    "mtime": 1793734269.34778,
+    "seen": 1793830308.2601426,
     "ast_hash": "2273baef9388f5e1310a40100c204312",
     "semantic_hash": "2273baef9388f5e1310a40100c204312"
   },
@@ -1278,9 +1278,9 @@
     "semantic_hash": ""
   },
   "android/app/google-services.json": {
-    "mtime": 1785248685.262097,
-    "seen": 1793473657.0092237,
-    "ast_hash": "191f35159949b1873c7ba6189b700f80",
+    "mtime": 1793817221.5382524,
+    "seen": 1793830308.2594213,
+    "ast_hash": "180b1d48a1e252cdd584203f642f8ddc",
     "semantic_hash": ""
   },
   "android/app/src/main/kotlin/com/example/task_ora/MainActivity.kt": {
@@ -1536,482 +1536,482 @@
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/CHANGELOG.md": {
-    "mtime": 1792623563.7038248,
-    "seen": 1793473657.009688,
+    "mtime": 1793734180.7612574,
+    "seen": 1793830308.2604358,
     "ast_hash": "fdd0ba418e6744556f0029ffb76711b1",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/SKILL.md": {
-    "mtime": 1792623563.705467,
-    "seen": 1793473657.00969,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2604406,
     "ast_hash": "845c64575b6d28856ea6a9735a372225",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/_contributing.md": {
-    "mtime": 1792623563.7071757,
-    "seen": 1793473657.009692,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.260445,
     "ast_hash": "32c800fa6621705288dc651da22c9366",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/_sections.md": {
-    "mtime": 1792623563.7091959,
-    "seen": 1793473657.009694,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2604492,
     "ast_hash": "8547fba7fd9fae3b6be916c6f55b0f62",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/_template.md": {
-    "mtime": 1792623563.7112112,
-    "seen": 1793473657.009696,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.260454,
     "ast_hash": "74ec7e2bdd6c8ddbb354fcceec038bc2",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/advanced-full-text-search.md": {
-    "mtime": 1792623563.7112112,
-    "seen": 1793473657.0096977,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2604585,
     "ast_hash": "327f8367de51b0982b963f2928184c35",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/advanced-jsonb-indexing.md": {
-    "mtime": 1792623563.7132313,
-    "seen": 1793473657.0096998,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2604625,
     "ast_hash": "413ba907ff4408d6fd3545f839101ebf",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/conn-idle-timeout.md": {
-    "mtime": 1792623563.7132313,
-    "seen": 1793473657.0097015,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2604666,
     "ast_hash": "8bbe8b609d5241351672cefc19036db6",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/conn-limits.md": {
-    "mtime": 1792623563.7152407,
-    "seen": 1793473657.0097034,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2604713,
     "ast_hash": "661b3efcf0e35136352b3923ff265d5c",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/conn-pooling.md": {
-    "mtime": 1792623563.7162516,
-    "seen": 1793473657.009705,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2604754,
     "ast_hash": "c90dab7d0ab47443b41f17d5bc9f04b3",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/conn-prepared-statements.md": {
-    "mtime": 1792623563.716776,
-    "seen": 1793473657.0097067,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.26048,
     "ast_hash": "b53eb9dea11d6da338a8b6f9e67a3622",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/data-batch-inserts.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.009709,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.260484,
     "ast_hash": "6801a3a2d414dfd6a4c79970a37e795d",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/data-n-plus-one.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.0097106,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2604883,
     "ast_hash": "c3ed0702a116d654602120bd5cd7713e",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/data-pagination.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.0097127,
+    "mtime": 1793734180.7770462,
+    "seen": 1793830308.2604928,
     "ast_hash": "59be210a420d34780949ce16d5b4a8d5",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/data-upsert.md": {
-    "mtime": 1792623563.720423,
-    "seen": 1793473657.0097146,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.260497,
     "ast_hash": "3ae132bce8b5368e1e4a426d55ca4567",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/lock-advisory.md": {
-    "mtime": 1792623563.720423,
-    "seen": 1793473657.0097165,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605011,
     "ast_hash": "ff943eb307d8b6e12cc6ab2bcb6e2d18",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/lock-deadlock-prevention.md": {
-    "mtime": 1792623563.722153,
-    "seen": 1793473657.0097182,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605054,
     "ast_hash": "685b04bcae3a0720e84f1507d243e959",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/lock-short-transactions.md": {
-    "mtime": 1792623563.7231627,
-    "seen": 1793473657.0097203,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605097,
     "ast_hash": "3c947d59e0359f3b236bf2ad1da52c61",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/lock-skip-locked.md": {
-    "mtime": 1792623563.724172,
-    "seen": 1793473657.0097227,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.260515,
     "ast_hash": "098d38542f44b656aa55923f06db74c1",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/monitor-explain-analyze.md": {
-    "mtime": 1792623563.724172,
-    "seen": 1793473657.0097244,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605197,
     "ast_hash": "1fd19c373a0ff272129edd215a96e3a1",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/monitor-pg-stat-statements.md": {
-    "mtime": 1792623563.725163,
-    "seen": 1793473657.0097265,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605238,
     "ast_hash": "2f0cab7f72ad9dfe2cba469aaaacc733",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/monitor-vacuum-analyze.md": {
-    "mtime": 1792623563.725163,
-    "seen": 1793473657.0097284,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2605288,
     "ast_hash": "25e738451079707ac54d21364b5538e1",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/query-composite-indexes.md": {
-    "mtime": 1792623563.7266698,
-    "seen": 1793473657.0097303,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.260533,
     "ast_hash": "5017f09940ed04b5b3ad836e426d9084",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/query-covering-indexes.md": {
-    "mtime": 1792623563.7266698,
-    "seen": 1793473657.009732,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2605379,
     "ast_hash": "fd05c38771229d97f2d4065d0af0df70",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/query-index-types.md": {
-    "mtime": 1792623563.7276816,
-    "seen": 1793473657.009734,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2605433,
     "ast_hash": "e2395c6ef69ea2f147c9ab1d18c7f879",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/query-missing-indexes.md": {
-    "mtime": 1792623563.7276816,
-    "seen": 1793473657.0097356,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2605476,
     "ast_hash": "786767ec677862bad060fc1b4ae0a94f",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/query-partial-indexes.md": {
-    "mtime": 1792623563.728676,
-    "seen": 1793473657.0097377,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.260552,
     "ast_hash": "249d8fccca68c332e946b499531f21d8",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-constraints.md": {
-    "mtime": 1792623563.729678,
-    "seen": 1793473657.0097396,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2605565,
     "ast_hash": "476ca283cfda6c5517d94c25c41de775",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-data-types.md": {
-    "mtime": 1792623563.729678,
-    "seen": 1793473657.0097413,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2605612,
     "ast_hash": "cd65e34969ebce0bce84f622f5072477",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-foreign-key-indexes.md": {
-    "mtime": 1792623563.730678,
-    "seen": 1793473657.0097432,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2605655,
     "ast_hash": "8b99b21a07cadd2d85c6c16f416b5464",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-lowercase-identifiers.md": {
-    "mtime": 1792623563.7316778,
-    "seen": 1793473657.009745,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2605708,
     "ast_hash": "632ea53a0da6fe7651e354f3744d998e",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-partitioning.md": {
-    "mtime": 1792623563.7316778,
-    "seen": 1793473657.009747,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2605758,
     "ast_hash": "0f2fe9016bf9aa79dd30d7d6a4a03358",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/schema-primary-keys.md": {
-    "mtime": 1792623563.732679,
-    "seen": 1793473657.0097487,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2605798,
     "ast_hash": "a732b1a95b6c231d47af14b715c6b9b0",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/security-privileges.md": {
-    "mtime": 1792623563.732679,
-    "seen": 1793473657.0097506,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.260584,
     "ast_hash": "e6fbc325f8f3af1cab3e1cb99d9f146a",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/security-rls-basics.md": {
-    "mtime": 1792623563.7336783,
-    "seen": 1793473657.0097523,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2606142,
     "ast_hash": "82ee8b214f39f78c9e88061b6f890508",
     "semantic_hash": ""
   },
   ".agents/skills/supabase-postgres-best-practices/references/security-rls-performance.md": {
-    "mtime": 1792623563.7336783,
-    "seen": 1793473657.0097544,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2606192,
     "ast_hash": "ad2ccf01dfd325527b18256c3e25b842",
     "semantic_hash": ""
   },
   ".agents/skills/supabase/CHANGELOG.md": {
-    "mtime": 1792623563.7346785,
-    "seen": 1793473657.009756,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2606237,
     "ast_hash": "a242cc1a20dc51c1ee1f2c9ae5ed4bf5",
     "semantic_hash": ""
   },
   ".agents/skills/supabase/SKILL.md": {
-    "mtime": 1792623563.7356782,
-    "seen": 1793473657.009758,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2606277,
     "ast_hash": "800f6299965a4be5ba60e8c27b47230a",
     "semantic_hash": ""
   },
   ".agents/skills/supabase/assets/feedback-issue-template.md": {
-    "mtime": 1792623563.736677,
-    "seen": 1793473657.0097597,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2606318,
     "ast_hash": "e2c8b4f1a20e46315dd7609540d9b8d4",
     "semantic_hash": ""
   },
   ".agents/skills/supabase/references/skill-feedback.md": {
-    "mtime": 1792623563.736677,
-    "seen": 1793473657.0097616,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2606366,
     "ast_hash": "c9fa098e2ec8bdce9d6a0f8a64d2c6c0",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/CHANGELOG.md": {
-    "mtime": 1792623563.7038248,
-    "seen": 1793473657.0097635,
+    "mtime": 1793734180.7612574,
+    "seen": 1793830308.260641,
     "ast_hash": "fdd0ba418e6744556f0029ffb76711b1",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/SKILL.md": {
-    "mtime": 1792623563.705467,
-    "seen": 1793473657.0097654,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606454,
     "ast_hash": "845c64575b6d28856ea6a9735a372225",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/_contributing.md": {
-    "mtime": 1792623563.7071757,
-    "seen": 1793473657.0097675,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606494,
     "ast_hash": "32c800fa6621705288dc651da22c9366",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/_sections.md": {
-    "mtime": 1792623563.7091959,
-    "seen": 1793473657.0097694,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606537,
     "ast_hash": "8547fba7fd9fae3b6be916c6f55b0f62",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/_template.md": {
-    "mtime": 1792623563.7112112,
-    "seen": 1793473657.0097716,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606583,
     "ast_hash": "74ec7e2bdd6c8ddbb354fcceec038bc2",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/advanced-full-text-search.md": {
-    "mtime": 1792623563.7112112,
-    "seen": 1793473657.0097733,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606623,
     "ast_hash": "327f8367de51b0982b963f2928184c35",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/advanced-jsonb-indexing.md": {
-    "mtime": 1792623563.7132313,
-    "seen": 1793473657.0097754,
+    "mtime": 1793734180.7678707,
+    "seen": 1793830308.2606661,
     "ast_hash": "413ba907ff4408d6fd3545f839101ebf",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/conn-idle-timeout.md": {
-    "mtime": 1792623563.7132313,
-    "seen": 1793473657.009777,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606704,
     "ast_hash": "8bbe8b609d5241351672cefc19036db6",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/conn-limits.md": {
-    "mtime": 1792623563.7152407,
-    "seen": 1793473657.0097792,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606745,
     "ast_hash": "661b3efcf0e35136352b3923ff265d5c",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/conn-pooling.md": {
-    "mtime": 1792623563.7162516,
-    "seen": 1793473657.009781,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606788,
     "ast_hash": "c90dab7d0ab47443b41f17d5bc9f04b3",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/conn-prepared-statements.md": {
-    "mtime": 1792623563.716776,
-    "seen": 1793473657.0097828,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606835,
     "ast_hash": "b53eb9dea11d6da338a8b6f9e67a3622",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/data-batch-inserts.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.0097845,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606878,
     "ast_hash": "6801a3a2d414dfd6a4c79970a37e795d",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/data-n-plus-one.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.0097866,
+    "mtime": 1793734180.7727768,
+    "seen": 1793830308.2606921,
     "ast_hash": "c3ed0702a116d654602120bd5cd7713e",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/data-pagination.md": {
-    "mtime": 1792623563.7178001,
-    "seen": 1793473657.0097885,
+    "mtime": 1793734180.7770462,
+    "seen": 1793830308.2606962,
     "ast_hash": "59be210a420d34780949ce16d5b4a8d5",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/data-upsert.md": {
-    "mtime": 1792623563.720423,
-    "seen": 1793473657.0097902,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607007,
     "ast_hash": "3ae132bce8b5368e1e4a426d55ca4567",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/lock-advisory.md": {
-    "mtime": 1792623563.720423,
-    "seen": 1793473657.0097923,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607048,
     "ast_hash": "ff943eb307d8b6e12cc6ab2bcb6e2d18",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/lock-deadlock-prevention.md": {
-    "mtime": 1792623563.722153,
-    "seen": 1793473657.0097942,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.26071,
     "ast_hash": "685b04bcae3a0720e84f1507d243e959",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/lock-short-transactions.md": {
-    "mtime": 1792623563.7231627,
-    "seen": 1793473657.0097961,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607143,
     "ast_hash": "3c947d59e0359f3b236bf2ad1da52c61",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/lock-skip-locked.md": {
-    "mtime": 1792623563.724172,
-    "seen": 1793473657.0097978,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.26072,
     "ast_hash": "098d38542f44b656aa55923f06db74c1",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/monitor-explain-analyze.md": {
-    "mtime": 1792623563.724172,
-    "seen": 1793473657.0097997,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607245,
     "ast_hash": "1fd19c373a0ff272129edd215a96e3a1",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/monitor-pg-stat-statements.md": {
-    "mtime": 1792623563.725163,
-    "seen": 1793473657.0098016,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607288,
     "ast_hash": "2f0cab7f72ad9dfe2cba469aaaacc733",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/monitor-vacuum-analyze.md": {
-    "mtime": 1792623563.725163,
-    "seen": 1793473657.0098035,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607327,
     "ast_hash": "25e738451079707ac54d21364b5538e1",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/query-composite-indexes.md": {
-    "mtime": 1792623563.7266698,
-    "seen": 1793473657.0098052,
+    "mtime": 1793734180.778052,
+    "seen": 1793830308.2607367,
     "ast_hash": "5017f09940ed04b5b3ad836e426d9084",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/query-covering-indexes.md": {
-    "mtime": 1792623563.7266698,
-    "seen": 1793473657.009807,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2607408,
     "ast_hash": "fd05c38771229d97f2d4065d0af0df70",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/query-index-types.md": {
-    "mtime": 1792623563.7276816,
-    "seen": 1793473657.0098088,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.260745,
     "ast_hash": "e2395c6ef69ea2f147c9ab1d18c7f879",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/query-missing-indexes.md": {
-    "mtime": 1792623563.7276816,
-    "seen": 1793473657.0098107,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.260749,
     "ast_hash": "786767ec677862bad060fc1b4ae0a94f",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/query-partial-indexes.md": {
-    "mtime": 1792623563.728676,
-    "seen": 1793473657.0098126,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2607534,
     "ast_hash": "249d8fccca68c332e946b499531f21d8",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-constraints.md": {
-    "mtime": 1792623563.729678,
-    "seen": 1793473657.0098145,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2607574,
     "ast_hash": "476ca283cfda6c5517d94c25c41de775",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-data-types.md": {
-    "mtime": 1792623563.729678,
-    "seen": 1793473657.0098164,
+    "mtime": 1793734180.7836874,
+    "seen": 1793830308.2607622,
     "ast_hash": "cd65e34969ebce0bce84f622f5072477",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-foreign-key-indexes.md": {
-    "mtime": 1792623563.730678,
-    "seen": 1793473657.009818,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2607663,
     "ast_hash": "8b99b21a07cadd2d85c6c16f416b5464",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-lowercase-identifiers.md": {
-    "mtime": 1792623563.7316778,
-    "seen": 1793473657.00982,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.26077,
     "ast_hash": "632ea53a0da6fe7651e354f3744d998e",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-partitioning.md": {
-    "mtime": 1792623563.7316778,
-    "seen": 1793473657.0098217,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2607746,
     "ast_hash": "0f2fe9016bf9aa79dd30d7d6a4a03358",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/schema-primary-keys.md": {
-    "mtime": 1792623563.732679,
-    "seen": 1793473657.0098236,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2607787,
     "ast_hash": "a732b1a95b6c231d47af14b715c6b9b0",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/security-privileges.md": {
-    "mtime": 1792623563.732679,
-    "seen": 1793473657.0098252,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.260783,
     "ast_hash": "e6fbc325f8f3af1cab3e1cb99d9f146a",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/security-rls-basics.md": {
-    "mtime": 1792623563.7336783,
-    "seen": 1793473657.0098271,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2607868,
     "ast_hash": "82ee8b214f39f78c9e88061b6f890508",
     "semantic_hash": ""
   },
   ".claude/skills/supabase-postgres-best-practices/references/security-rls-performance.md": {
-    "mtime": 1792623563.7336783,
-    "seen": 1793473657.0098288,
+    "mtime": 1793734180.7878332,
+    "seen": 1793830308.2607908,
     "ast_hash": "ad2ccf01dfd325527b18256c3e25b842",
     "semantic_hash": ""
   },
   ".claude/skills/supabase/CHANGELOG.md": {
-    "mtime": 1792623563.7346785,
-    "seen": 1793473657.0098307,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2607949,
     "ast_hash": "a242cc1a20dc51c1ee1f2c9ae5ed4bf5",
     "semantic_hash": ""
   },
   ".claude/skills/supabase/SKILL.md": {
-    "mtime": 1792623563.7356782,
-    "seen": 1793473657.0098324,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.260799,
     "ast_hash": "800f6299965a4be5ba60e8c27b47230a",
     "semantic_hash": ""
   },
   ".claude/skills/supabase/assets/feedback-issue-template.md": {
-    "mtime": 1792623563.736677,
-    "seen": 1793473657.0098343,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.260803,
     "ast_hash": "e2c8b4f1a20e46315dd7609540d9b8d4",
     "semantic_hash": ""
   },
   ".claude/skills/supabase/references/skill-feedback.md": {
-    "mtime": 1792623563.736677,
-    "seen": 1793473657.0098362,
+    "mtime": 1793734180.7928152,
+    "seen": 1793830308.2608075,
     "ast_hash": "c9fa098e2ec8bdce9d6a0f8a64d2c6c0",
     "semantic_hash": ""
   },
@@ -2553,6 +2553,48 @@
     "mtime": 1793644498.9139357,
     "seen": 1793649671.9136417,
     "ast_hash": "6b561c9079e0ecea2dd9c5dd638c0d5f",
+    "semantic_hash": ""
+  },
+  "PROPOSED_company_ledger_wipe.sql": {
+    "mtime": 1793735613.05838,
+    "seen": 1793830308.259206,
+    "ast_hash": "129c2899f4a02e08f40b911241ad0d98",
+    "semantic_hash": ""
+  },
+  "PROPOSED_fix_duplicate_task_notifications.sql": {
+    "mtime": 1793828706.6064186,
+    "seen": 1793830308.259246,
+    "ast_hash": "263324be8300be14f1ccd3649165e0c4",
+    "semantic_hash": ""
+  },
+  "PROPOSED_multi_assignee_approval_gate.sql": {
+    "mtime": 1793822927.4167633,
+    "seen": 1793830308.2592704,
+    "ast_hash": "49faa80a8affcdb74e4f08432e9b1348",
+    "semantic_hash": ""
+  },
+  "PROPOSED_reenable_task_notify_trigger.sql": {
+    "mtime": 1793826872.977704,
+    "seen": 1793830308.2593021,
+    "ast_hash": "dbd65f36b81ac91778737d409492ecc2",
+    "semantic_hash": ""
+  },
+  "PROPOSED_shared_calendar_prod_marketing.sql": {
+    "mtime": 1793822966.5301049,
+    "seen": 1793830308.2593389,
+    "ast_hash": "4824a14a4e384f6858d16aa1705977ca",
+    "semantic_hash": ""
+  },
+  "PROPOSED_task_due_reminder.sql": {
+    "mtime": 1793822947.580043,
+    "seen": 1793830308.2593517,
+    "ast_hash": "549a7602600a5735ceec567f85259d48",
+    "semantic_hash": ""
+  },
+  "PROPOSED_task_status_notifications.sql": {
+    "mtime": 1793809466.6702504,
+    "seen": 1793830308.259361,
+    "ast_hash": "7e8d4b5e0c1593c73b5c2f6104d2c9a9",
     "semantic_hash": ""
   },
   "package-lock.json": {

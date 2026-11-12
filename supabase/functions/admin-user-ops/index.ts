@@ -70,7 +70,9 @@ Deno.serve(async (req) => {
 async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return httpError(405, "POST only");
   const caller = await getCaller(req);
-  requireGlobalAdmin(caller);
+  // NOTE: authorization is now per-action. create_user additionally allows a
+  // MANAGER to add an EMPLOYEE to THEIR OWN team; every other action stays
+  // global-admin only (each case re-asserts requireGlobalAdmin below).
 
   const body = await req.json();
   const action = String(body.action ?? "");
@@ -80,28 +82,64 @@ async function handle(req: Request): Promise<Response> {
     case "create_user": {
       const { email, password, fullName, role, teamId } = body;
       if (!email || !password || !fullName) return httpError(400, "Missing fields");
-      if (role === "super_admin" && !caller.isSuperAdmin) {
-        return httpError(403, "Only a super admin can create a super admin");
+
+      const isAdmin = caller.role === "admin" || caller.isSuperAdmin;
+      let effectiveRole = String(role ?? "employee");
+      let effectiveTeamId: string | null = teamId ?? null;
+
+      if (isAdmin) {
+        // Only a super admin may mint another super admin.
+        if (role === "super_admin" && !caller.isSuperAdmin) {
+          return httpError(403, "Only a super admin can create a super admin");
+        }
+      } else if (caller.role === "manager") {
+        // A manager may ONLY add an EMPLOYEE to THEIR OWN team — never an
+        // admin/manager, never another team. Role + team are forced here, so a
+        // tampered client payload cannot escalate.
+        if (role && role !== "employee") {
+          return httpError(403, "A manager can only add employees");
+        }
+        effectiveRole = "employee";
+        const { data: me } = await svc
+          .from("profiles").select("team_id").eq("id", caller.id).maybeSingle();
+        const myTeam = (me?.team_id as string | null) ?? null;
+        if (!myTeam) return httpError(403, "You have no team to add to");
+        if (teamId && teamId !== myTeam) {
+          return httpError(403, "A manager can only add to their own team");
+        }
+        effectiveTeamId = myTeam;
+      } else {
+        return httpError(403, "Not authorized to create users");
       }
+
+      // Pass role + team in metadata so the on-signup trigger (handle_new_user)
+      // creates the profile ALREADY in its team. Otherwise the profile is born
+      // team-less and the "New user pending — needs a team" notification fires
+      // before the team is set below.
       const { data: created, error: cErr } = await svc.auth.admin.createUser({
         email: String(email).trim(),
         password: String(password),
         email_confirm: true,
-        user_metadata: { full_name: String(fullName).trim() },
+        user_metadata: {
+          full_name: String(fullName).trim(),
+          role: effectiveRole,
+          ...(effectiveTeamId ? { team_id: effectiveTeamId } : {}),
+        },
       });
       if (cErr || !created.user) return httpError(400, cErr?.message ?? "Create failed");
       const uid = created.user.id;
       await svc.from("profiles").upsert({
         id: uid,
         full_name: String(fullName).trim(),
-        role: role ?? "employee",
+        role: effectiveRole,
         status: "active",
-        ...(teamId ? { team_id: teamId } : {}),
+        ...(effectiveTeamId ? { team_id: effectiveTeamId } : {}),
       });
       return ok({ id: uid });
     }
 
     case "delete_user": {
+      requireGlobalAdmin(caller);
       const { userId } = body;
       if (!userId) return httpError(400, "Missing userId");
       // Guard: do not allow deleting the last super admin / self-delete here.
@@ -111,6 +149,7 @@ async function handle(req: Request): Promise<Response> {
     }
 
     case "update_user": {
+      requireGlobalAdmin(caller);
       const { userId, email, password, fullName, role, status, phone } = body;
       if (!userId) return httpError(400, "Missing userId");
       if (role === "super_admin" && !caller.isSuperAdmin) {
@@ -132,6 +171,7 @@ async function handle(req: Request): Promise<Response> {
     }
 
     case "set_active": {
+      requireGlobalAdmin(caller);
       // Activate / deactivate an employee without deleting any data.
       //   active === false → ban the Auth user + profiles.status = 'inactive'
       //   active === true  → remove the ban + profiles.status = 'active'
@@ -250,6 +290,7 @@ async function handle(req: Request): Promise<Response> {
     }
 
     case "get_email": {
+      requireGlobalAdmin(caller);
       const { userId } = body;
       if (!userId) return httpError(400, "Missing userId");
       const { data: u, error: gErr } = await svc.auth.admin.getUserById(String(userId));
