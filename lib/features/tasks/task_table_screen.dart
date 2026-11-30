@@ -17,6 +17,8 @@ import '../../core/widgets/notion_table.dart';
 import '../../core/constants/departments.dart';
 import '../../core/widgets/team_filter_chip.dart';
 import 'task_detail_sheet.dart';
+import 'montage/montage_task_table.dart';
+import 'montage/montage_task_actions.dart';
 
 class TaskTableScreen extends StatefulWidget {
   const TaskTableScreen({super.key});
@@ -43,6 +45,7 @@ class _TaskTableScreenState extends State<TaskTableScreen>
   TaskPermissions? _perms;
   TeamFilterNotifier? _teamFilter;
   WorkspaceScopeNotifier? _scope;
+
 
   late AnimationController _pageAnim;
   late Animation<double> _pageFade;
@@ -411,6 +414,14 @@ class _TaskTableScreenState extends State<TaskTableScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Authoritative, LIVE Montage detection: the active workspace department.
+    // Computed in build (via watch) — not cached in _load — so it is correct
+    // regardless of load timing or the shell keeping this screen alive. No
+    // team-filter chip needed; entering the Montage workspace is enough.
+    final isMontage = context
+            .watch<WorkspaceScopeNotifier>()
+            .effectiveDepartment ==
+        Department.montage;
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -506,8 +517,20 @@ class _TaskTableScreenState extends State<TaskTableScreen>
                                 ),
                               ),
                             ),
-                            // Table
-                            NotionTable(
+                            // Table — Montage gets the ClickUp hierarchical
+                            // table; every other team keeps NotionTable.
+                            if (isMontage)
+                              MontageTaskTable(
+                                tasks: _filtered,
+                                onRowTap: (id) =>
+                                    _showDetailSheet(context, id),
+                                onCreateMain: _montageCreateMain,
+                                onCreateSubtask: _montageCreateSubtask,
+                                onMove: _montageMove,
+                                onDelete: _montageDelete,
+                              )
+                            else
+                              NotionTable(
                               columns: _applyHidden(_columns ??= _buildColumns()),
                               onColumnsChanged: _persistColumns,
                               rows: _buildRows(),
@@ -554,6 +577,60 @@ class _TaskTableScreenState extends State<TaskTableScreen>
       builder: (_) =>
           TaskDetailSheet(taskId: id, onUpdated: () => _load(animate: false)),
     );
+  }
+
+  // ── Montage hierarchy actions (Montage workspace only) ─────────────────────
+  // The Montage team id for the active workspace: admin → the selected
+  // department team; scoped Montage user → their own team. No hardcoded id.
+  String? get _montageTeamId {
+    final scope = context.read<WorkspaceScopeNotifier>();
+    final profile = context.read<AuthNotifier>().profile;
+    return scope.activeDepartmentTeamId ?? profile?.teamId;
+  }
+
+  Future<void> _montageCreateMain() async {
+    final profile = context.read<AuthNotifier>().profile;
+    if (profile == null) return;
+    final ok = await showCreateMontageTaskDialog(
+      context,
+      createdBy: profile.id,
+      teamId: _montageTeamId,
+    );
+    if (ok) _load(animate: false);
+  }
+
+  Future<void> _montageCreateSubtask(TaskModel parent, int depth) async {
+    final profile = context.read<AuthNotifier>().profile;
+    if (profile == null) return;
+    final ok = await showCreateMontageTaskDialog(
+      context,
+      createdBy: profile.id,
+      teamId: parent.teamId ?? _montageTeamId,
+      parentId: parent.id,
+      parentTitle: parent.title,
+    );
+    if (ok) _load(animate: false);
+  }
+
+  Future<void> _montageMove(TaskModel task) async {
+    final profile = context.read<AuthNotifier>().profile;
+    if (profile == null) return;
+    final changed = await showMoveToParentDialog(
+      context,
+      task: task,
+      allMontageTasks: _tasks,
+      editedBy: profile.id,
+    );
+    if (changed) _load(animate: false);
+  }
+
+  Future<void> _montageDelete(TaskModel task, int descendantCount) async {
+    final deleted = await confirmDeleteMontageTask(
+      context,
+      task: task,
+      descendantCount: descendantCount,
+    );
+    if (deleted) _load(animate: false);
   }
 }
 

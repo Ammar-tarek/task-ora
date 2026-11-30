@@ -10,6 +10,15 @@ set(BINARY_NAME "task_ora")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# CMake 4.x removed compatibility with policies older than 3.5. A bundled
+# dependency (the Firebase C++ SDK) still declares cmake_minimum_required(3.1),
+# which aborts configuration. Raise the effective floor to 3.5 for every
+# subdirectory so that SDK configures without editing its generated files.
+# Honored by CMake 3.31+; a no-op on older CMake.
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+endif()
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)
@@ -31,6 +40,13 @@ set(CMAKE_CXX_FLAGS_PROFILE "${CMAKE_CXX_FLAGS_RELEASE}")
 
 # Use Unicode for all projects.
 add_definitions(-DUNICODE -D_UNICODE)
+
+# Recent MSVC toolsets (VS 2022 17.14+, MSVC 14.52) turn the <experimental/coroutine>
+# deprecation into a hard error (STL1011), which breaks plugins still shipping the
+# pre-C++20 coroutine header (e.g. local_auth_windows). Define the documented
+# silencing macro for every target in this build so those plugins keep compiling
+# without upgrading or patching them. Inherited by all subdirectories added below.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 
 # Compilation settings that should be applied to most targets.
 #
@@ -83,6 +99,19 @@ install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 
 if(PLUGIN_BUNDLED_LIBRARIES)
   install(FILES "${PLUGIN_BUNDLED_LIBRARIES}"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+    COMPONENT Runtime)
+endif()
+
+# Bundle the matching MSVC C++ runtime (vcruntime140 / msvcp140 / …) next to the
+# exe so a Release build runs on any clean x64 Windows PC with nothing to
+# install. CMake picks the exact version for this toolset and lists only the
+# DLLs actually needed (no duplicates). Windows-only — this file is the Windows
+# build config and does not affect other platforms.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP ON) # we place them explicitly below
+include(InstallRequiredSystemLibraries)
+if(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
+  install(FILES ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS}
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()

@@ -28,6 +28,9 @@ import '../../core/utils/app_time.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notion_table.dart';
 import 'task_detail_sheet.dart';
+import 'montage/montage_task_table.dart';
+import 'montage/montage_task_actions.dart';
+import 'montage/montage_links.dart';
 
 class TaskBoardScreen extends StatefulWidget {
   const TaskBoardScreen({super.key, this.initialFilter});
@@ -1911,6 +1914,23 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
   }
 
   Widget _buildTableView({Key? key}) {
+    // Montage workspace → the ClickUp-style hierarchical tree table. Every other
+    // department keeps the existing NotionTable below, unchanged. Uses the same
+    // already-filtered board list (_filtered) so Board filters are preserved.
+    if (_isMontageView) {
+      return SingleChildScrollView(
+        key: key,
+        child: MontageTaskTable(
+          tasks: _filtered,
+          onRowTap: (id) => _showDetailSheet(context, id),
+          // No onCreateMain → the table shows no duplicate "New Task" button;
+          // the Board's own create (+ Task) is the single main-task creator.
+          onCreateSubtask: _montageCreateSubtask,
+          onMove: _montageMove,
+          onDelete: _montageDelete,
+        ),
+      );
+    }
     return SingleChildScrollView(
       key: key,
       child: Column(
@@ -1983,6 +2003,47 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
         ],
       ),
     );
+  }
+
+  // ── Montage hierarchy actions (Montage view only) ──────────────────────────
+  // Reuse the shared montage_task_actions dialogs; refresh the board after.
+  String? get _montageTeamId {
+    final s = context.read<WorkspaceScopeNotifier>();
+    return s.activeDepartmentTeamId ?? _profile?.teamId;
+  }
+
+  Future<void> _montageCreateSubtask(TaskModel parent, int depth) async {
+    final p = _profile;
+    if (p == null) return;
+    final ok = await showCreateMontageTaskDialog(
+      context,
+      createdBy: p.id,
+      teamId: parent.teamId ?? _montageTeamId,
+      parentId: parent.id,
+      parentTitle: parent.title,
+    );
+    if (ok) _load(animate: false);
+  }
+
+  Future<void> _montageMove(TaskModel task) async {
+    final p = _profile;
+    if (p == null) return;
+    final changed = await showMoveToParentDialog(
+      context,
+      task: task,
+      allMontageTasks: _tasks,
+      editedBy: p.id,
+    );
+    if (changed) _load(animate: false);
+  }
+
+  Future<void> _montageDelete(TaskModel task, int descendantCount) async {
+    final deleted = await confirmDeleteMontageTask(
+      context,
+      task: task,
+      descendantCount: descendantCount,
+    );
+    if (deleted) _load(animate: false);
   }
 
   Future<void> _deleteTaskRow(String id) async {
@@ -2942,6 +3003,10 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
   List<String> _selectedAssigneeIds = [];
   bool _loadingMembers = false;
 
+  // Montage-only: Material / References / Final links entered on the main form.
+  bool _isMontage = false;
+  final List<PendingMontageLink> _links = [];
+
   @override
   void initState() {
     super.initState();
@@ -2972,6 +3037,10 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
             profile,
             activeTeamId: context.read<WorkspaceScopeNotifier>().activeDepartmentTeamId,
           );
+    final s = context.read<WorkspaceScopeNotifier>();
+    _isMontage = profile?.isAdmin == true
+        ? s.isMontageTeam(s.taskScopeTeamId)
+        : s.isMontageTeam(profile?.teamId);
     await _loadMembers(_selectedTeamId);
   }
 
@@ -3054,6 +3123,17 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
           assignedBy: profile.id,
         );
       } catch (_) {}
+    }
+
+    // Montage links entered on the form (Material / References / Final).
+    for (final l in _links) {
+      await TaskRepository.addTaskLink(
+        taskId: taskId,
+        category: l.category,
+        url: l.url,
+        label: l.label,
+        uploadedBy: profile.id,
+      );
     }
 
     // Post initial comment (may embed a link) once the task exists.
@@ -3215,6 +3295,58 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
     super.dispose();
   }
 
+  // Montage-only Material/References/Final links on the main create form.
+  Widget _buildMontageLinksField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('LINKS', style: AppTextStyles.labelCaps),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () async {
+                final l = await showAddMontageLinkDialog(context);
+                if (l != null) setState(() => _links.add(l));
+              },
+              icon: const Icon(Icons.add_link, size: 16),
+              label: const Text('Add link'),
+            ),
+          ],
+        ),
+        for (var i = 0; i < _links.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Row(
+              children: [
+                Text(
+                  montageCategoryLabel(_links[i].category).toUpperCase(),
+                  style: AppTextStyles.dataSm.copyWith(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    _links[i].label ?? _links[i].url,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodySm,
+                  ),
+                ),
+                InkWell(
+                  onTap: () => setState(() => _links.removeAt(i)),
+                  child: Icon(Icons.close,
+                      size: 14, color: AppColors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
@@ -3270,6 +3402,11 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
                 ),
               ),
               const SizedBox(height: 18),
+
+              if (_isMontage) ...[
+                _buildMontageLinksField(),
+                const SizedBox(height: 18),
+              ],
 
               Align(
                 alignment: Alignment.centerLeft,

@@ -15,6 +15,7 @@ import 'core/providers/team_privileges_notifier.dart';
 import 'core/providers/workspace_scope_notifier.dart';
 import 'core/providers/theme_controller.dart';
 import 'core/services/push_notification_service.dart';
+import 'core/services/windows_tray_service.dart';
 import 'package:go_router/go_router.dart';
 import 'core/router/app_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -22,6 +23,10 @@ import 'core/theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Windows: close button hides to the tray (keeps realtime + toasts alive).
+  // No-op on every other platform.
+  await WindowsTrayService.initWindow();
 
   // Parallelize core startup requirements (Supabase & locale formatting)
   await Future.wait([
@@ -59,6 +64,9 @@ void main() async {
     LocalNotificationService.init(),
     PushNotificationService.init(),
   ]);
+
+  // Windows tray icon + menu + launch-at-login (no-op elsewhere).
+  WindowsTrayService.setupTrayAndStartup();
 }
 
 class CbToDoApp extends StatefulWidget {

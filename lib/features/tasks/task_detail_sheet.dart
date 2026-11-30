@@ -28,6 +28,9 @@ import '../../core/utils/task_handoff_lock.dart';
 import '../../core/services/n8n_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'status_options_manager_sheet.dart';
+import 'montage/task_tree.dart' show canNestUnder, kMaxTaskDepth;
+import 'montage/montage_task_actions.dart' show showCreateMontageTaskDialog;
+import 'montage/montage_links.dart' show MontageLinksSection;
 
 class TaskDetailSheet extends StatefulWidget {
   final String taskId;
@@ -81,6 +84,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   String? _paymentStatus;
   String? _initialPaymentStatus;
   bool _isMontageTask = false;
+  bool _approving = false;
+  // Montage hierarchy (loaded only for Montage tasks).
+  List<TaskModel> _montageChildren = [];
+  List<TaskModel> _montageAncestors = [];
 
   // Live comment list — built from task + optionally refetched
   List<TaskComment> _comments = [];
@@ -239,6 +246,12 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         await TaskStatusOptionsRepository.init(uid);
       }
       _statusOptions = await TaskStatusOptionsRepository.fetchOptions();
+
+      // Montage hierarchy: direct children + ancestor breadcrumb.
+      if (_isMontageTask) {
+        _montageChildren = await TaskRepository.fetchChildren(widget.taskId);
+        _montageAncestors = await TaskRepository.fetchAncestors(widget.taskId);
+      }
     } catch (e) {
       _error = 'Error loading task: $e';
     } finally {
@@ -1219,6 +1232,25 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                       child: _buildBody(),
                     ),
+                    if (_isMontageTask)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: _montageHierarchySection(),
+                      ),
+                    if (_isMontageTask)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: MontageLinksSection(
+                          taskId: widget.taskId,
+                          uploadedBy: _perms.profile.id,
+                          canEdit: _perms.profile.isClient != true,
+                        ),
+                      ),
+                    if (_isMontageTask && _canMontageClientApprove())
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                        child: _montageClientApproveButton(),
+                      ),
                     _buildActions(),
                     const SizedBox(height: 12),
                   ],
@@ -1241,6 +1273,163 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       ),
     ),
   );
+
+  // ── Montage hierarchy section (Montage tasks only) ────────────────────────
+  Widget _montageHierarchySection() {
+    final depth = _montageAncestors.length; // 0-based depth of this task
+    final canChild = canNestUnder(depth);
+    return Container(
+      margin: const EdgeInsets.only(top: 4, bottom: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_montageAncestors.isNotEmpty) ...[
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final a in _montageAncestors) ...[
+                  InkWell(
+                    onTap: () => _openMontageTask(a.id),
+                    child: Text(
+                      a.title,
+                      style: AppTextStyles.bodySm
+                          .copyWith(color: AppColors.gold),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(Icons.chevron_right,
+                        size: 14, color: AppColors.onSurfaceVariant),
+                  ),
+                ],
+                Text(
+                  _task?.title ?? '',
+                  style: AppTextStyles.bodySm
+                      .copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          Row(
+            children: [
+              Icon(Icons.account_tree_outlined,
+                  size: 16, color: AppColors.onSurfaceVariant),
+              const SizedBox(width: 6),
+              Text('Subtasks (${_montageChildren.length})',
+                  style: AppTextStyles.labelMd),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: canChild ? _createMontageSubtask : null,
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(canChild ? 'Add subtask' : 'Max depth $kMaxTaskDepth'),
+              ),
+            ],
+          ),
+          if (_montageChildren.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('No subtasks yet',
+                  style: AppTextStyles.bodySm
+                      .copyWith(color: AppColors.onSurfaceVariant)),
+            )
+          else
+            for (final c in _montageChildren)
+              InkWell(
+                onTap: () => _openMontageTask(c.id),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(Icons.subdirectory_arrow_right,
+                          size: 14, color: AppColors.onSurfaceVariant),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(c.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyMd),
+                      ),
+                      TStatusChip(label: c.statusLabel),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+
+  void _openMontageTask(String id) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => TaskDetailSheet(taskId: id, onUpdated: widget.onUpdated),
+    );
+  }
+
+  // ── Montage client approval (global admin or Montage manager) ─────────────
+  bool _canMontageClientApprove() {
+    final p = _perms.profile;
+    final roleOk = p.isAdmin || p.isSuperAdmin || p.isManager;
+    return roleOk && _task != null && _task!.status != 'client_approved';
+  }
+
+  Widget _montageClientApproveButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        icon: const Icon(Icons.verified_outlined, size: 18),
+        label: const Text('Client Approve'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.statusDone,
+          foregroundColor: Colors.white,
+        ),
+        onPressed: _approving ? null : _montageClientApprove,
+      ),
+    );
+  }
+
+  Future<void> _montageClientApprove() async {
+    final uid = _perms.profile.id;
+    setState(() => _approving = true);
+    final err =
+        await TaskRepository.montageClientApprove(widget.taskId, actorId: uid);
+    if (!mounted) return;
+    setState(() => _approving = false);
+    if (err != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Approve failed: $err')));
+    } else {
+      widget.onUpdated?.call();
+      _load();
+    }
+  }
+
+  Future<void> _createMontageSubtask() async {
+    final profile = context.read<AuthNotifier>().profile;
+    if (profile == null || _task == null) return;
+    final ok = await showCreateMontageTaskDialog(
+      context,
+      createdBy: profile.id,
+      teamId: _task!.teamId,
+      parentId: widget.taskId,
+      parentTitle: _task!.title,
+    );
+    if (ok) {
+      widget.onUpdated?.call();
+      _load();
+    }
+  }
 
   Widget _buildBody() {
     if (_perms.profile.isClient) return _buildClientBody();

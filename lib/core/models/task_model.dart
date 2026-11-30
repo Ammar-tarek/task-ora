@@ -21,6 +21,10 @@ class TaskModel {
   final String? paymentStatus;
   final String priority; // 'low' | 'medium' | 'high' | 'critical'
   final String? dueDate;
+  // Montage hierarchy columns (migration applied). Null for non-Montage / legacy.
+  final String? startDate; // ClickUp start date (timestamptz ISO string)
+  final int? timeEstimateMinutes; // estimate in whole minutes
+  final int? sortOrder; // manual sibling order; null → order by created_at
   final double? cost;
   final int completionPercentage;
   final String? boardId;
@@ -49,6 +53,9 @@ class TaskModel {
     this.paymentStatus,
     required this.priority,
     this.dueDate,
+    this.startDate,
+    this.timeEstimateMinutes,
+    this.sortOrder,
     this.cost,
     required this.completionPercentage,
     this.boardId,
@@ -83,6 +90,9 @@ class TaskModel {
       paymentStatus: m['payment_status'] as String?,
       priority: m['priority'] as String? ?? 'medium',
       dueDate: m['due_date'] as String?,
+      startDate: m['start_date'] as String?,
+      timeEstimateMinutes: (m['time_estimate_minutes'] as num?)?.toInt(),
+      sortOrder: (m['sort_order'] as num?)?.toInt(),
       cost: (m['cost'] as num?)?.toDouble(),
       completionPercentage: m['completion_percentage'] as int? ?? 0,
       boardId: m['board_id'] as String?,
@@ -102,6 +112,16 @@ class TaskModel {
           .map((e) => TaskEditLog.fromMap(e as Map<String, dynamic>))
           .toList(),
     );
+  }
+
+  /// Montage: human time estimate. '—' when unset. e.g. 90 → '1h 30m'.
+  String get timeEstimateLabel {
+    final m = timeEstimateMinutes;
+    if (m == null) return '—';
+    if (m < 60) return '${m}m';
+    final h = m ~/ 60;
+    final mm = m % 60;
+    return mm == 0 ? '${h}h' : '${h}h ${mm}m';
   }
 
   String get statusLabel {
@@ -269,6 +289,9 @@ class TaskModel {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       priority: priority,
       dueDate: dueDate,
+      startDate: startDate,
+      timeEstimateMinutes: timeEstimateMinutes,
+      sortOrder: sortOrder,
       cost: cost,
       completionPercentage: completionPercentage ?? this.completionPercentage,
       boardId: boardId,

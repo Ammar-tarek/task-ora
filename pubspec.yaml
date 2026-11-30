@@ -52,6 +52,10 @@ dependencies:
   background_downloader: ^8.5.0
   open_filex: ^4.5.0
   package_info_plus: ^8.0.0
+  # Pinned to the stable "classic" API (0.6/0.8 are nativeapi rewrites).
+  tray_manager: ^0.3.2
+  window_manager: ^0.4.3
+  launch_at_startup: ^0.5.1
 
 dev_dependencies:
   flutter_test:
@@ -72,9 +76,18 @@ flutter_launcher_icons:
   web:
     generate: true
     image_path: "assets/app_icon.png"
+  # Windows app icon = the CashBack logo (other platforms keep app_icon.png).
+  windows:
+    generate: true
+    image_path: "assets/app_icon_cashback.png"
+    icon_size: 256
 
 flutter:
   uses-material-design: true
   assets:
     - assets/app_icon.png
     - assets/logo.png
+    # Bundled for the Windows toast-notification icon (see LocalNotificationService).
+    - assets/app_icon_cashback.png
+    # Bundled for the Windows system-tray icon (see WindowsTrayService).
+    - assets/tray_icon.ico

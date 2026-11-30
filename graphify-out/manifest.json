@@ -912,16 +912,16 @@
     "semantic_hash": "5dad13da07e35b0b10440b60e14250c4"
   },
   "supabase/functions/admin-reset-app/index.ts": {
-    "mtime": 1792331500.1910858,
-    "seen": 1793460547.6010735,
-    "ast_hash": "64b6782cfd30b128085d71fd2448bba2",
-    "semantic_hash": "64b6782cfd30b128085d71fd2448bba2"
+    "mtime": 1794499295.1203647,
+    "seen": 1794501706.0410104,
+    "ast_hash": "ef0991a4e8593754eeafc68e4387b0f8",
+    "semantic_hash": ""
   },
   "supabase/functions/admin-user-ops/index.ts": {
-    "mtime": 1793105175.9113479,
-    "seen": 1793460547.6010756,
-    "ast_hash": "5865f65b7f9f714e0d843403d5f37a56",
-    "semantic_hash": "5865f65b7f9f714e0d843403d5f37a56"
+    "mtime": 1794501257.717636,
+    "seen": 1794501706.0410125,
+    "ast_hash": "ef75efef6b23891ef8481956e0895a15",
+    "semantic_hash": ""
   },
   "supabase/functions/send-fcm-notification/deno.json": {
     "mtime": 1785257520.2534013,
@@ -2595,6 +2595,18 @@
     "mtime": 1793809466.6702504,
     "seen": 1793830308.259361,
     "ast_hash": "7e8d4b5e0c1593c73b5c2f6104d2c9a9",
+    "semantic_hash": ""
+  },
+  "PROPOSED_handle_new_user_team.sql": {
+    "mtime": 1794501270.139186,
+    "seen": 1794501706.0405643,
+    "ast_hash": "89306b20f21bbe0576c493d8d0e8e1e6",
+    "semantic_hash": ""
+  },
+  "PROPOSED_reset_app_data.sql": {
+    "mtime": 1794499771.6099267,
+    "seen": 1794501706.0405955,
+    "ast_hash": "5ceb96a439e0ffb6790c3dc31a6c8f58",
     "semantic_hash": ""
   },
   "package-lock.json": {

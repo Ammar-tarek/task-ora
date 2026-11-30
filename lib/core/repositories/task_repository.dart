@@ -1144,6 +1144,9 @@ class TaskRepository {
     String? dueDate,
     double? cost,
     int completionPercentage = 0,
+    String? parentTaskId,
+    String? startDate,
+    int? timeEstimateMinutes,
   }) async {
     try {
       final result = await _client
@@ -1159,6 +1162,11 @@ class TaskRepository {
             'status': status,
             'completion_percentage': completionPercentage,
             'cost': ?cost,
+            // Hierarchy link (column already exists). null = a Main Task.
+            'parent_task_id': ?parentTaskId,
+            // Montage hierarchy columns (migration applied). Omitted when null.
+            'start_date': ?startDate,
+            'time_estimate_minutes': ?timeEstimateMinutes,
           })
           .select('id')
           .single();
@@ -1465,6 +1473,183 @@ class TaskRepository {
       throw Exception('Assignees update failed [${e.code}]: ${e.message}');
     } catch (e) {
       throw Exception('Assignees update error: $e');
+    }
+  }
+
+  // ── Hierarchy (parent_task_id — column already exists, no migration) ────────
+
+  /// Set (or clear) a task's parent. [newParentId] == null converts the task
+  /// into a Main Task. Writes only the existing `parent_task_id` column via the
+  /// RLS client (no service role). Cycle/depth validation is done by the caller
+  /// with the Stage 1 tree helpers before calling this.
+  static Future<bool> moveTaskToParent({
+    required String taskId,
+    required String? newParentId,
+    String? editedBy,
+  }) async {
+    if (newParentId == taskId) return false; // never its own parent
+    try {
+      await _client
+          .from('tasks')
+          .update({'parent_task_id': newParentId})
+          .eq('id', taskId);
+      if (editedBy != null) {
+        await logTaskEdit(
+          taskId,
+          editedBy,
+          newParentId == null ? 'Converted to main task' : 'Moved to new parent',
+        );
+      }
+      return true;
+    } on PostgrestException catch (e) {
+      throw Exception('Move failed [${e.code}]: ${e.message}');
+    } catch (e) {
+      throw Exception('Move error: $e');
+    }
+  }
+
+  /// Direct children of [taskId] (one level). Scoped by RLS like every read.
+  static Future<List<TaskModel>> fetchChildren(String taskId) async {
+    try {
+      final data = await _client
+          .from('tasks')
+          .select(_taskSelect)
+          .eq('parent_task_id', taskId);
+      return (data as List)
+          .map((m) => TaskModel.fromMap(m as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Ancestor chain for [taskId], ordered root → … → immediate parent (the task
+  /// itself is NOT included). Cycle-safe and depth-capped so a corrupt chain
+  /// can never loop. Used for the Montage breadcrumb.
+  static Future<List<TaskModel>> fetchAncestors(String taskId) async {
+    final chain = <TaskModel>[];
+    final seen = <String>{taskId};
+    String? current = taskId;
+    try {
+      for (var hops = 0; hops < 12; hops++) {
+        final row = await _client
+            .from('tasks')
+            .select('parent_task_id')
+            .eq('id', current as String)
+            .maybeSingle();
+        final parentId = row?['parent_task_id'] as String?;
+        if (parentId == null || !seen.add(parentId)) break;
+        final pData = await _client
+            .from('tasks')
+            .select(_taskSelect)
+            .eq('id', parentId)
+            .maybeSingle();
+        if (pData == null) break;
+        chain.insert(0, TaskModel.fromMap(pData));
+        current = parentId;
+      }
+    } catch (_) {}
+    return chain;
+  }
+
+  // ── Montage links (stored in task_attachments; category = file_type) ────────
+
+  /// Fetch a task's link rows (id, file_name, file_url, file_type).
+  static Future<List<Map<String, dynamic>>> fetchTaskLinks(String taskId) async {
+    try {
+      final data = await _client
+          .from('task_attachments')
+          .select('id, file_name, file_url, file_type, uploaded_by, created_at')
+          .eq('task_id', taskId)
+          .order('created_at');
+      return (data as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Add a link under [category] ('material' | 'references' | 'final').
+  /// [url] is a web link or a \\server\share path; [label] is optional.
+  static Future<String?> addTaskLink({
+    required String taskId,
+    required String category,
+    required String url,
+    String? label,
+    required String uploadedBy,
+  }) async {
+    try {
+      await _client.from('task_attachments').insert({
+        'task_id': taskId,
+        'file_url': url.trim(),
+        'file_name': (label == null || label.trim().isEmpty)
+            ? url.trim()
+            : label.trim(),
+        'file_type': category,
+        'uploaded_by': uploadedBy,
+        'is_client_visible': true,
+      });
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Delete one link row by id.
+  static Future<bool> deleteTaskLink(String id) async {
+    try {
+      await _client.from('task_attachments').delete().eq('id', id);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ── Montage client approval (by a global admin or the Montage manager) ──────
+
+  /// Marks a Montage task Client Approved. The status guard allows a global
+  /// admin or the task's team manager, so no service-role bypass is used. Also
+  /// records the decision in task_approvals (best-effort audit).
+  static Future<String?> montageClientApprove(
+    String taskId, {
+    required String actorId,
+  }) async {
+    try {
+      await _client
+          .from('tasks')
+          .update({'status': 'client_approved'})
+          .eq('id', taskId);
+      // Audit record (best-effort — never blocks the approval).
+      try {
+        final existing = await _client
+            .from('task_approvals')
+            .select('id')
+            .eq('task_id', taskId)
+            .maybeSingle();
+        final payload = {
+          'client_decision': 'approved',
+          'client_reviewed_by': actorId,
+          'client_reviewed_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        };
+        if (existing == null) {
+          await _client.from('task_approvals').insert({
+            'task_id': taskId,
+            ...payload,
+          });
+        } else {
+          await _client
+              .from('task_approvals')
+              .update(payload)
+              .eq('task_id', taskId);
+        }
+      } catch (_) {}
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
     }
   }
 }

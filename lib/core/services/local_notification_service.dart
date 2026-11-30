@@ -4,7 +4,7 @@
 // LocalNotificationService.show() anywhere in the app.
 
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Platform, File, FileMode;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:go_router/go_router.dart';
@@ -48,6 +48,14 @@ class LocalNotificationService {
   static const _channelHrId = 'cbtodo_hr';
   static const _channelHrName = 'HR & Attendance';
 
+  // ── Windows toast identity ──────────────────────────────────────────────────
+  // AppUserModelID + activation GUID let Windows show real toast notifications
+  // (like WhatsApp Desktop) while the app is running. The plugin registers these
+  // at init, so no manual Start Menu shortcut is normally needed on Win10/11.
+  static const _winAppName = 'TaskOra';
+  static const _winAumId = 'CashBack.TaskOra';
+  static const _winGuid = '11072654-15fe-43c5-a7b5-37de3a985e51';
+
   // ── Init ──────────────────────────────────────────────────────────────────
 
   /// Call once in main() before runApp().
@@ -68,10 +76,26 @@ class LocalNotificationService {
       requestSoundPermission: true,
     );
 
+    // Windows desktop toast support. The toast logo uses the bundled CashBack
+    // icon sitting next to the exe (data/flutter_assets/...), when present.
+    String? winIcon;
+    if (Platform.isWindows) {
+      final p =
+          '${File(Platform.resolvedExecutable).parent.path}\\data\\flutter_assets\\assets\\app_icon_cashback.png';
+      if (File(p).existsSync()) winIcon = p;
+    }
+    final windowsSettings = WindowsInitializationSettings(
+      appName: _winAppName,
+      appUserModelId: _winAumId,
+      guid: _winGuid,
+      iconPath: winIcon,
+    );
+
     await _plugin.initialize(
-      settings: const InitializationSettings(
+      settings: InitializationSettings(
         android: androidSettings,
         iOS: iosSettings,
+        windows: windowsSettings,
       ),
       onDidReceiveNotificationResponse: _onNotificationTap,
     );
@@ -105,6 +129,9 @@ class LocalNotificationService {
     }
 
     _initialized = true;
+    logDiag('LocalNotificationService init OK: initialized=true '
+        'platform=${Platform.isWindows ? "windows" : "other"} '
+        'winIcon=${winIcon ?? "null"}');
   }
 
   // ── Tap handler ──────────────────────────────────────────────────────────
@@ -160,6 +187,20 @@ class LocalNotificationService {
   static final Map<String, int> _recentKeys = {};
   static const int _dedupeWindowMs = 15000;
 
+  /// TEMP diagnostic: append a line to `<exeDir>\taskora_notif.log` (works in
+  /// release). Remove after the Windows-toast delivery is confirmed.
+  static void logDiag(String msg) {
+    if (kIsWeb) return;
+    try {
+      final dir = File(Platform.resolvedExecutable).parent.path;
+      File('$dir\\taskora_notif.log').writeAsStringSync(
+        '${DateTime.now().toIso8601String()}  $msg\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } catch (_) {}
+  }
+
   static bool _isDuplicate(String? key) {
     if (key == null || key.isEmpty) return false;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -181,18 +222,29 @@ class LocalNotificationService {
     String? dedupeKey,
   }) async {
     // Drop a duplicate of the same notification row (Realtime + FCM overlap).
-    if (_isDuplicate(dedupeKey)) return;
+    if (_isDuplicate(dedupeKey)) {
+      logDiag('show("$title") SKIPPED as duplicate (dedupeKey=$dedupeKey)');
+      return;
+    }
+    logDiag('show("$title") init=$_initialized web=$kIsWeb');
 
-    // Always broadcast in-app alert payload for active UI screens
-    _alertController.add(
-      NotificationAlertPayload(title: title, body: body, payload: payload),
-    );
+    final alert =
+        NotificationAlertPayload(title: title, body: body, payload: payload);
 
-    if (!_initialized) return;
     if (kIsWeb) {
+      // Web OS notifications can be blocked, so keep the in-app banner too.
+      _alertController.add(alert);
       showWebNotification(title: title, body: body);
       return;
     }
+    if (!_initialized) {
+      // No native notification channel available → banner is the only alert.
+      logDiag('show("$title") NOT initialized → in-app banner only, no OS toast');
+      _alertController.add(alert);
+      return;
+    }
+    // Native (Android / iOS / Windows): the OS toast is the SINGLE alert. We do
+    // NOT also broadcast the in-app banner, so one event isn't shown twice.
 
     final channelId = type == typeHr ? _channelHrId : _channelTaskId;
     final channelName = type == typeHr ? _channelHrName : _channelTaskName;
@@ -212,14 +264,20 @@ class LocalNotificationService {
         presentBadge: true,
         presentSound: true,
       ),
+      windows: const WindowsNotificationDetails(),
     );
 
-    await _plugin.show(
-      id: id ?? (DateTime.now().millisecondsSinceEpoch % 100000),
-      title: title,
-      body: body,
-      notificationDetails: notifDetails,
-      payload: payload,
-    );
+    try {
+      await _plugin.show(
+        id: id ?? (DateTime.now().millisecondsSinceEpoch % 100000),
+        title: title,
+        body: body,
+        notificationDetails: notifDetails,
+        payload: payload,
+      );
+      logDiag('OS toast SENT ok: "$title"');
+    } catch (e) {
+      logDiag('OS toast ERROR for "$title": $e');
+    }
   }
 }
