@@ -13,6 +13,7 @@ import '../../../core/repositories/task_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import 'task_tree.dart';
 import 'montage_links.dart';
+import 'subtask_numbering.dart';
 
 const _priorities = ['low', 'medium', 'high', 'critical'];
 const _createStatuses = ['not_started', 'in_progress', 'on_hold'];
@@ -70,10 +71,56 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   bool _saving = false;
   String? _error;
 
+  // ── Subtask auto-numbering ("<Parent> R<n>") ──────────────────────────────
+  // On by default for subtasks: the name is filled in as the next free reel
+  // number under the parent, and several can be created at once.
+  bool _autoNumber = true;
+  int _nextNumber = 1;
+  int _count = 1;
+  bool _numberLoading = false;
+  static const _maxCount = 20;
+
+  bool get _isSub => widget.parentId != null;
+  bool get _auto => _isSub && _autoNumber;
+  String get _base => (widget.parentTitle ?? '').trim();
+
   @override
   void initState() {
     super.initState();
     _loadMembers();
+    if (_isSub && _base.isNotEmpty) {
+      _loadNextNumber();
+    } else {
+      _autoNumber = false; // no parent name to number from
+    }
+  }
+
+  /// Next free number among the parent's existing subtasks.
+  Future<int> _fetchNextNumber() async {
+    final siblings = await TaskRepository.fetchChildren(widget.parentId!);
+    return SubtaskNumbering.next(siblings.map((t) => t.title));
+  }
+
+  Future<void> _loadNextNumber() async {
+    setState(() => _numberLoading = true);
+    final n = await _fetchNextNumber();
+    if (!mounted) return;
+    setState(() {
+      _nextNumber = n;
+      _numberLoading = false;
+      if (_autoNumber) _title.text = SubtaskNumbering.title(_base, n);
+    });
+  }
+
+  void _setAutoNumber(bool v) {
+    setState(() {
+      _autoNumber = v;
+      if (v) {
+        _title.text = SubtaskNumbering.title(_base, _nextNumber);
+      } else {
+        _count = 1;
+      }
+    });
   }
 
   Future<void> _loadMembers() async {
@@ -98,8 +145,8 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   }
 
   Future<void> _save() async {
-    final title = _title.text.trim();
-    if (title.isEmpty) {
+    final typed = _title.text.trim();
+    if (!_auto && typed.isEmpty) {
       setState(() => _error = 'Task name is required');
       return;
     }
@@ -108,41 +155,24 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
       _error = null;
     });
     try {
-      final id = await TaskRepository.createTask(
-        title: title,
-        createdBy: widget.createdBy,
-        teamId: widget.teamId,
-        description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
-        priority: _priority,
-        status: _status,
-        dueDate: _due?.toIso8601String(),
-        parentTaskId: widget.parentId,
-        startDate: _start?.toIso8601String(),
-        timeEstimateMinutes: int.tryParse(_estimate.text.trim()),
-      );
-      if (id == null) {
-        setState(() {
-          _error = 'Could not create the task';
-          _saving = false;
-        });
-        return;
-      }
-      if (_assignees.isNotEmpty) {
-        await TaskRepository.assignEmployees(
-          taskId: id,
-          profileIds: _assignees.toList(),
-          assignedBy: widget.createdBy,
-        );
-      }
-      // Material / References / Final links entered on the form.
-      for (final l in _links) {
-        await TaskRepository.addTaskLink(
-          taskId: id,
-          category: l.category,
-          url: l.url,
-          label: l.label,
-          uploadedBy: widget.createdBy,
-        );
+      // Auto-number: re-read the siblings right before creating so two people
+      // adding reels at the same time can't both take the same number.
+      final titles = _auto
+          ? SubtaskNumbering.titles(_base, await _fetchNextNumber(), _count)
+          : [typed];
+      var created = 0;
+      for (final title in titles) {
+        final ok = await _createOne(title, withLinks: titles.length == 1);
+        if (!ok) {
+          setState(() {
+            _error = created == 0
+                ? 'Could not create the task'
+                : 'Created $created of ${titles.length}; "$title" failed';
+            _saving = false;
+          });
+          return;
+        }
+        created++;
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -153,6 +183,141 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
         });
       }
     }
+  }
+
+  /// Create one task with the form's settings. Links are only attached when a
+  /// single task is created (they are usually different for every reel).
+  Future<bool> _createOne(String title, {required bool withLinks}) async {
+    final id = await TaskRepository.createTask(
+      title: title,
+      createdBy: widget.createdBy,
+      teamId: widget.teamId,
+      description: _desc.text.trim().isEmpty ? null : _desc.text.trim(),
+      priority: _priority,
+      status: _status,
+      dueDate: _due?.toIso8601String(),
+      parentTaskId: widget.parentId,
+      startDate: _start?.toIso8601String(),
+      timeEstimateMinutes: int.tryParse(_estimate.text.trim()),
+    );
+    if (id == null) return false;
+    if (_assignees.isNotEmpty) {
+      await TaskRepository.assignEmployees(
+        taskId: id,
+        profileIds: _assignees.toList(),
+        assignedBy: widget.createdBy,
+      );
+    }
+    // Material / References / Final links entered on the form.
+    if (withLinks) {
+      for (final l in _links) {
+        await TaskRepository.addTaskLink(
+          taskId: id,
+          category: l.category,
+          url: l.url,
+          label: l.label,
+          uploadedBy: widget.createdBy,
+        );
+      }
+    }
+    return true;
+  }
+
+  /// Auto-number switch + "how many" stepper (subtasks only).
+  Widget _autoNumberControls() {
+    final last = _nextNumber + _count - 1;
+    final preview = _count == 1
+        ? SubtaskNumbering.title(_base, _nextNumber)
+        : '${SubtaskNumbering.title(_base, _nextNumber)}  →  R$last';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 6),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.format_list_numbered,
+                size: 18,
+                color: AppColors.gold,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Auto-number (R1, R2, …)',
+                  style: AppTextStyles.labelMd,
+                ),
+              ),
+              Switch(
+                value: _autoNumber,
+                activeThumbColor: AppColors.gold,
+                onChanged: _saving ? null : _setAutoNumber,
+              ),
+            ],
+          ),
+          if (_autoNumber) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: _numberLoading
+                      ? Text(
+                          'Finding the next number…',
+                          style: AppTextStyles.bodySm.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        )
+                      : Text(
+                          preview,
+                          style: AppTextStyles.bodySm.copyWith(
+                            color: AppColors.gold,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
+                Text('How many', style: AppTextStyles.bodySm),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.remove_circle_outline, size: 20),
+                  onPressed: (_saving || _count <= 1)
+                      ? null
+                      : () => setState(() => _count--),
+                ),
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    '$_count',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.labelMd,
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                  onPressed: (_saving || _count >= _maxCount)
+                      ? null
+                      : () => setState(() => _count++),
+                ),
+              ],
+            ),
+            if (_count > 1)
+              Text(
+                'Creates $_count subtasks with the same settings and assignees. '
+                'Links are added per reel afterwards.',
+                style: AppTextStyles.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                  fontSize: 11,
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
@@ -179,10 +344,17 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                     style: AppTextStyles.bodySm.copyWith(color: AppColors.gold),
                   ),
                 ),
+              if (_isSub && _base.isNotEmpty) _autoNumberControls(),
               TextField(
                 controller: _title,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: 'Task Name *'),
+                autofocus: !_auto,
+                readOnly: _auto,
+                decoration: InputDecoration(
+                  labelText: 'Task Name *',
+                  helperText: _auto
+                      ? 'Set automatically. Turn Auto-number off to type a name.'
+                      : null,
+                ),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -201,7 +373,8 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                         for (final p in _priorities)
                           DropdownMenuItem(value: p, child: Text(_cap(p))),
                       ],
-                      onChanged: (v) => setState(() => _priority = v ?? 'medium'),
+                      onChanged: (v) =>
+                          setState(() => _priority = v ?? 'medium'),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -211,7 +384,10 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                       decoration: const InputDecoration(labelText: 'Status'),
                       items: [
                         for (final s in _createStatuses)
-                          DropdownMenuItem(value: s, child: Text(_statusLabel(s))),
+                          DropdownMenuItem(
+                            value: s,
+                            child: Text(_statusLabel(s)),
+                          ),
                       ],
                       onChanged: (v) =>
                           setState(() => _status = v ?? 'not_started'),
@@ -298,9 +474,12 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                   ),
                 )
               else if (_members.isEmpty)
-                Text('No team members found',
-                    style: AppTextStyles.bodySm
-                        .copyWith(color: AppColors.onSurfaceVariant))
+                Text(
+                  'No team members found',
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                )
               else
                 Wrap(
                   spacing: 6,
@@ -335,6 +514,14 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                   ),
                 ],
               ),
+              if (_auto && _count > 1 && _links.isNotEmpty)
+                Text(
+                  'Links are skipped when creating several subtasks.',
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
               for (var i = 0; i < _links.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 2),
@@ -358,16 +545,21 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                       ),
                       InkWell(
                         onTap: () => setState(() => _links.removeAt(i)),
-                        child: Icon(Icons.close,
-                            size: 14, color: AppColors.onSurfaceVariant),
+                        child: Icon(
+                          Icons.close,
+                          size: 14,
+                          color: AppColors.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 10),
-                Text(_error!,
-                    style: AppTextStyles.bodySm.copyWith(color: AppColors.error)),
+                Text(
+                  _error!,
+                  style: AppTextStyles.bodySm.copyWith(color: AppColors.error),
+                ),
               ],
             ],
           ),
@@ -386,7 +578,13 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
                   width: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : Text(isSub ? 'Create Subtask' : 'Create Task'),
+              : Text(
+                  !isSub
+                      ? 'Create Task'
+                      : (_auto && _count > 1)
+                      ? 'Create $_count Subtasks'
+                      : 'Create Subtask',
+                ),
         ),
       ],
     );
@@ -438,8 +636,7 @@ Future<bool> showMoveToParentDialog(
           ),
         for (final n in candidates)
           SimpleDialogOption(
-            onPressed: () =>
-                Navigator.of(context).pop(_MoveChoice.under(n.id)),
+            onPressed: () => Navigator.of(context).pop(_MoveChoice.under(n.id)),
             child: Padding(
               padding: EdgeInsets.only(left: 8.0 + n.depth * 14),
               child: Text(

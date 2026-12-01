@@ -246,9 +246,9 @@
     "semantic_hash": "966597244d1a185ab8dacd40990a869c"
   },
   "lib/core/models/task_model.dart": {
-    "mtime": 1794679672.47482,
-    "seen": 1796050183.753049,
-    "ast_hash": "83078baf1f87f98ab96ab42ba0ead9a9",
+    "mtime": 1796130444.911141,
+    "seen": 1796132142.5625834,
+    "ast_hash": "2332be61bef0be6878a2d7a7a1d9a5c5",
     "semantic_hash": ""
   },
   "lib/core/models/task_status_option.dart": {
@@ -378,9 +378,9 @@
     "semantic_hash": "8ef43219a9d6875197c95188a9ba47ac"
   },
   "lib/core/repositories/task_repository.dart": {
-    "mtime": 1794924872.5044434,
-    "seen": 1796050183.7530985,
-    "ast_hash": "0946a0dc928edad57140a63a21be1219",
+    "mtime": 1796130479.7506027,
+    "seen": 1796132142.562632,
+    "ast_hash": "53042e4fcb94c9036886016d0c42d648",
     "semantic_hash": ""
   },
   "lib/core/repositories/task_status_options_repository.dart": {
@@ -648,9 +648,9 @@
     "semantic_hash": "1a0d8d34e90b8b02c938f1679606c8a8"
   },
   "lib/features/calendar/calendar_screen.dart": {
-    "mtime": 1793826124.6271758,
-    "seen": 1793830308.2598462,
-    "ast_hash": "1b574956f0648c3310773d4a98a17159",
+    "mtime": 1796130597.6368892,
+    "seen": 1796132142.5627375,
+    "ast_hash": "b8c7e8b64d4d8b180d6ac53a479dfbc0",
     "semantic_hash": ""
   },
   "lib/features/calendar/enhanced_calendar_screen.dart": {
@@ -816,16 +816,16 @@
     "semantic_hash": "7a3cafa3481642d31374e7032b5c128f"
   },
   "lib/features/team/employee_performance_screen.dart": {
-    "mtime": 1792932222.9418497,
-    "seen": 1793460547.6010432,
-    "ast_hash": "c057e04c7c7c55e4f4282a9a5378d372",
-    "semantic_hash": "c057e04c7c7c55e4f4282a9a5378d372"
+    "mtime": 1796129671.2152324,
+    "seen": 1796132142.5628216,
+    "ast_hash": "7c6645a4a094a125009aaf01ada87eef",
+    "semantic_hash": ""
   },
   "lib/features/team/team_performance_repository.dart": {
-    "mtime": 1793104211.9427907,
-    "seen": 1793460547.6010473,
-    "ast_hash": "34dc70079cf1899a53276e5034bc10f6",
-    "semantic_hash": "34dc70079cf1899a53276e5034bc10f6"
+    "mtime": 1796129571.4840212,
+    "seen": 1796132142.5628238,
+    "ast_hash": "4dfd1f8872b525b9f37310e4eeedd580",
+    "semantic_hash": ""
   },
   "lib/features/team/team_screen.dart": {
     "mtime": 1793104340.238978,
@@ -1146,10 +1146,10 @@
     "semantic_hash": "a25c3800097d4496b475017c8c0c36bf"
   },
   "test/team_performance_test.dart": {
-    "mtime": 1792858511.1958046,
-    "seen": 1793460547.601144,
-    "ast_hash": "555d4982dd13f841710015ccfb0aadfe",
-    "semantic_hash": "555d4982dd13f841710015ccfb0aadfe"
+    "mtime": 1796129616.9628694,
+    "seen": 1796132142.5629911,
+    "ast_hash": "fb6a867ec7d6f5d84d4bf3483c1e7c53",
+    "semantic_hash": ""
   },
   "test/widget_test.dart": {
     "mtime": 1785955614.5519154,
@@ -2691,6 +2691,30 @@
     "mtime": 1794923015.3562088,
     "seen": 1796050183.7538273,
     "ast_hash": "49d53bef750be1673225fc81f4833c10",
+    "semantic_hash": ""
+  },
+  "PROPOSED_montage_calendar_task_spans.sql": {
+    "mtime": 1796130356.6849754,
+    "seen": 1796132142.562454,
+    "ast_hash": "4efbe042d145e28a594d074cc835af62",
+    "semantic_hash": ""
+  },
+  "PROPOSED_montage_calendar_task_spans_ROLLBACK.sql": {
+    "mtime": 1796130356.7982461,
+    "seen": 1796132142.5624573,
+    "ast_hash": "5bc3b30d8430d48ee124c7e31d4f023f",
+    "semantic_hash": ""
+  },
+  "lib/features/calendar/montage_task_spans.dart": {
+    "mtime": 1796130627.7311113,
+    "seen": 1796132142.5627418,
+    "ast_hash": "76c6ad23078d6eb74b69fbe120ff02a2",
+    "semantic_hash": ""
+  },
+  "test/montage_task_spans_test.dart": {
+    "mtime": 1796130627.7412982,
+    "seen": 1796132142.5629597,
+    "ast_hash": "8685a9915121dd270597d21f980b1102",
     "semantic_hash": ""
   },
   "package-lock.json": {
