@@ -15,6 +15,7 @@ import 'core/providers/team_privileges_notifier.dart';
 import 'core/providers/workspace_scope_notifier.dart';
 import 'core/providers/theme_controller.dart';
 import 'core/services/push_notification_service.dart';
+import 'core/services/wifi_attendance_service.dart';
 import 'core/services/windows_tray_service.dart';
 import 'package:go_router/go_router.dart';
 import 'core/router/app_router.dart';
@@ -49,7 +50,8 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: auth),
-        ChangeNotifierProvider(create: (_) => TeamFilterNotifier()),
+        // Mirrors the workspace scope (single source of truth for department).
+        ChangeNotifierProvider(create: (_) => TeamFilterNotifier(workspaceScope)),
         ChangeNotifierProvider.value(value: teamPrivs),
         ChangeNotifierProvider.value(value: workspaceScope),
         ChangeNotifierProvider(create: (_) => ThemeController()),
@@ -109,8 +111,13 @@ class _CbToDoAppState extends State<CbToDoApp> with WidgetsBindingObserver {
     if (auth == null) return;
 
     final profile = auth.profile;
-    // Attendance feature removed: the WiFi attendance background service is no
-    // longer started, so the app never records attendance on its own.
+    // Silent WiFi attendance — staff only (employees + managers), never web.
+    // init() is a no-op for everyone else and when the admin has it switched off.
+    if (auth.isLoggedIn && profile != null) {
+      WifiAttendanceService.instance.init(profile);
+    } else {
+      WifiAttendanceService.instance.dispose();
+    }
 
     // Start / stop realtime notification triggers & FCM push based on login state & check updates.
     if (auth.isLoggedIn && profile != null) {
@@ -134,6 +141,11 @@ class _CbToDoAppState extends State<CbToDoApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final profile = context.read<AuthNotifier>().profile;
       if (profile != null) {
+        // Re-check company WiFi on every return to the foreground (also picks
+        // up the admin switching WiFi attendance on since the last launch).
+        WifiAttendanceService.instance
+            .init(profile)
+            .then((_) => WifiAttendanceService.instance.checkNow());
         if (!kIsWeb) ApkUpdateService.checkForUpdates(context);
       }
       // Refresh privileges so admin/manager edits take effect on next foreground.

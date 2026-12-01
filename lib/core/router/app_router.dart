@@ -42,6 +42,7 @@ import '../../features/super_admin/super_admin_report_screen.dart';
 import '../widgets/bottom_nav_shell.dart';
 import '../widgets/department_gate_screen.dart';
 import '../../features/workspaces/department_workspace_screen.dart';
+import '../../features/attendance/attendance_admin_screen.dart';
 import 'workspace_routing.dart';
 
 /// Called from main.dart — receives the AuthNotifier so the router
@@ -203,6 +204,12 @@ GoRouter makeRouter(AuthNotifier auth, WorkspaceScopeNotifier scope) {
         return '/dashboard';
       }
 
+      // WiFi attendance is ADMIN-ONLY (admins / super admins). Managers,
+      // employees and clients are bounced to their normal landing.
+      if (loc.startsWith('/attendance') && profile?.isAdmin != true) {
+        return profile?.isClient == true ? '/tasks' : '/dashboard';
+      }
+
       // Clients cannot create users.
       if (profile?.isClient == true && loc == '/create-user') {
         return '/tasks';
@@ -342,13 +349,15 @@ GoRouter makeRouter(AuthNotifier auth, WorkspaceScopeNotifier scope) {
         path: '/super-admin/archived-tasks',
         builder: (_, _) => const ArchivedTasksScreen(),
       ),
-      // ── Removed features (Attendance & Penalties) ────────────────────────
-      // The screens were removed from the app UI. These paths remain only as
-      // safe redirects so stale deep links / saved routes don't crash: they
-      // bounce to '/dashboard', and the top-level redirect then sends clients
-      // on to '/tasks' (clients can't see the dashboard).
-      GoRoute(path: '/attendance', redirect: (_, _) => '/dashboard'),
-      GoRoute(path: '/attendance/reminders', redirect: (_, _) => '/dashboard'),
+      // WiFi attendance — admin only (guarded in redirect above).
+      GoRoute(
+        path: '/attendance',
+        builder: (_, _) => const AttendanceAdminScreen(),
+      ),
+      // ── Removed features ────────────────────────────────────────────────
+      // Kept only as safe redirects so stale deep links / saved routes don't
+      // crash (clients are then sent on to '/tasks' by the redirect).
+      GoRoute(path: '/attendance/reminders', redirect: (_, _) => '/attendance'),
       GoRoute(path: '/penalties', redirect: (_, _) => '/dashboard'),
       GoRoute(path: '/users', builder: (_, _) => const UserManagementScreen()),
       GoRoute(

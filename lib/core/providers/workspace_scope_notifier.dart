@@ -155,6 +155,41 @@ class WorkspaceScopeState {
     return copyWith(selected: department, clearSelected: department == null);
   }
 
+  /// State after the auth layer re-emits a profile (token refresh — hourly and
+  /// on every app resume — profile edit, department re-resolution).
+  ///   • SAME user → keep the selected department and the loaded team data, so
+  ///     an admin is never silently thrown out of the department they are in.
+  ///     The selection is dropped only if it is no longer authorized.
+  ///   • DIFFERENT user → a fresh state (nothing carries over between accounts).
+  WorkspaceScopeState refreshedFor(ProfileModel next) {
+    if (profile?.id != next.id) return WorkspaceScopeState(profile: next);
+    final kept = WorkspaceScopeState(
+      profile: next,
+      ownTeam: ownTeam != null && ownTeam!.id == next.teamId ? ownTeam : null,
+      allTeams: allTeams,
+      selected: selected,
+    );
+    final sel = kept.selected;
+    if (sel != null && (!kept.isGlobal || !kept.authorizedDepartments.contains(sel))) {
+      return kept.copyWith(clearSelected: true);
+    }
+    return kept;
+  }
+
+  /// Everything that changes what the app shows. Two states with the same key
+  /// are interchangeable for every screen, so listeners are only notified when
+  /// it changes (prevents a reload storm on each token refresh).
+  String get scopeKey => [
+        profile?.id,
+        profile?.role,
+        profile?.isSuperAdmin,
+        profile?.teamId,
+        selected?.key,
+        ownTeam?.id,
+        ownTeam?.department,
+        for (final t in allTeams) '${t.id}:${t.department}:${t.name}',
+      ].join('|');
+
   WorkspaceScopeState copyWith({
     ProfileModel? profile,
     TeamModel? ownTeam,
@@ -203,24 +238,24 @@ class WorkspaceScopeNotifier extends ChangeNotifier {
   /// Attempt to switch the selected department. Returns false (and does nothing)
   /// when the selection is not authorized.
   bool select(Department? department) {
+    // Re-selecting the current department is a no-op (no reload storm).
+    if (_state.isGlobal && department == _state.selected) return true;
     final next = _state.trySelect(department);
     if (next == null) return false;
-    _state = next;
-    _safeNotify();
+    _setState(next);
     return true;
   }
 
   void _onAuthChanged() {
     final profile = _auth.profile;
     if (profile == null) {
-      _state = const WorkspaceScopeState();
-      _safeNotify();
+      _setState(const WorkspaceScopeState());
       return;
     }
-    // Reset to the new profile immediately (keeps UI responsive), then hydrate
-    // team data asynchronously.
-    _state = WorkspaceScopeState(profile: profile);
-    _safeNotify();
+    // Same user (token refresh / app resume / profile edit) keeps the selected
+    // department and team data; a different user starts fresh. Team data is
+    // then re-hydrated in the background without clearing what is on screen.
+    _setState(_state.refreshedFor(profile));
     _hydrate(profile);
   }
 
@@ -229,18 +264,24 @@ class WorkspaceScopeNotifier extends ChangeNotifier {
       if (DepartmentService.isGlobal(profile)) {
         final teams = await TeamRepository.fetchAll(activeOnly: true);
         if (_disposed || _auth.profile?.id != profile.id) return;
-        _state = _state.copyWith(allTeams: teams);
+        _setState(_state.copyWith(allTeams: teams));
       } else {
         final team = profile.teamId == null
             ? null
             : await TeamRepository.fetchById(profile.teamId!);
         if (_disposed || _auth.profile?.id != profile.id) return;
-        _state = _state.copyWith(ownTeam: team);
+        _setState(_state.copyWith(ownTeam: team));
       }
-      _safeNotify();
     } catch (_) {
       // Non-fatal: scope still works off role; team data simply stays empty.
     }
+  }
+
+  /// Swap in [next] and notify ONLY when something visible changed.
+  void _setState(WorkspaceScopeState next) {
+    final changed = next.scopeKey != _state.scopeKey;
+    _state = next;
+    if (changed) _safeNotify();
   }
 
   void _safeNotify() {

@@ -281,4 +281,55 @@ void main() {
       expect(s.departmentForTeamId('does-not-exist'), isNull);
     });
   });
+
+  group('token refresh keeps the admin in their department (refreshedFor)', () {
+    final admin = _p(role: 'admin');
+    final inMontage = WorkspaceScopeState(profile: admin, allTeams: allTeams)
+        .trySelect(Department.montage)!;
+
+    test('same user: department + teams are kept', () {
+      final next = inMontage.refreshedFor(_p(role: 'admin'));
+      expect(next.selected, Department.montage);
+      expect(next.allTeams, allTeams);
+      expect(next.taskScopeTeamId, 't-Montage');
+      // Nothing visible changed → listeners are not notified.
+      expect(next.scopeKey, inMontage.scopeKey);
+    });
+
+    test('different user: fresh state, nothing carries over', () {
+      final other = ProfileModel(
+        id: 'someone-else',
+        role: 'admin',
+        fullName: 'X',
+        status: 'active',
+        timezone: 'UTC',
+        preferredLanguage: 'en',
+        createdAt: '2026-01-01',
+      );
+      final next = inMontage.refreshedFor(other);
+      expect(next.selected, isNull);
+      expect(next.allTeams, isEmpty);
+    });
+
+    test('same user demoted: the admin-only selection is dropped', () {
+      final demoted = ProfileModel(
+        id: 'u-admin', // same user as the admin above
+        role: 'employee',
+        fullName: 'U',
+        status: 'active',
+        teamId: 't-Montage',
+        timezone: 'UTC',
+        preferredLanguage: 'en',
+        createdAt: '2026-01-01',
+      );
+      final next = inMontage.refreshedFor(demoted);
+      expect(next.selected, isNull);
+      expect(next.isGlobal, isFalse);
+    });
+
+    test('scopeKey changes when the department changes', () {
+      final inSales = inMontage.trySelect(Department.sales)!;
+      expect(inSales.scopeKey, isNot(inMontage.scopeKey));
+    });
+  });
 }

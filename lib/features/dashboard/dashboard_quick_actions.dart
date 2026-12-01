@@ -44,4 +44,7 @@ class DashboardQuickActions {
   /// Team performance hub is for authorized management only (admin/manager).
   static bool showTeam(ProfileModel? profile) =>
       visibleKeys(profile).contains('team');
+
+  /// WiFi attendance page — admins / super admins only.
+  static bool showAttendance(ProfileModel? profile) => profile?.isAdmin == true;
 }

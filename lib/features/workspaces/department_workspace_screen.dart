@@ -19,7 +19,6 @@ import '../../core/auth/auth_notifier.dart';
 import '../../core/constants/departments.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/providers/locale_controller.dart';
-import '../../core/providers/team_filter_notifier.dart';
 import '../../core/providers/workspace_scope_notifier.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/dark_premium.dart';
@@ -104,13 +103,10 @@ class DepartmentWorkspaceScreen extends StatelessWidget {
   }
 
   void _enterDepartment(BuildContext context, Department department) {
-    final scope = context.read<WorkspaceScopeNotifier>();
-    if (scope.select(department)) {
-      final team = scope.state.teamFor(department);
-      if (team != null) {
-        context.read<TeamFilterNotifier>().select(team.id);
-      }
-    }
+    // Single source of truth: the scope. The admin team filter mirrors it —
+    // including when the team list is still loading (previously the filter
+    // then kept the OLD department, e.g. Marketing while entering Montage).
+    context.read<WorkspaceScopeNotifier>().select(department);
     context.go('/dashboard');
   }
 

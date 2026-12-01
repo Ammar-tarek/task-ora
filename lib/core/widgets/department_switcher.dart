@@ -13,7 +13,6 @@ import 'package:provider/provider.dart';
 import '../constants/departments.dart';
 import '../l10n/app_strings.dart';
 import '../providers/locale_controller.dart';
-import '../providers/team_filter_notifier.dart';
 import '../providers/workspace_scope_notifier.dart';
 import '../theme/app_theme.dart';
 
@@ -82,19 +81,9 @@ class DepartmentSwitcher extends StatelessWidget {
   }
 
   void _apply(BuildContext context, Department? dept) {
-    final scope = context.read<WorkspaceScopeNotifier>();
-    final ok = scope.select(dept);
-    if (!ok) return;
-
-    // Keep the legacy admin team filter aligned with the chosen department so
-    // existing team-scoped screens reflect the switch.
-    final teamFilter = context.read<TeamFilterNotifier>();
-    if (dept == null) {
-      teamFilter.clear();
-    } else {
-      final team = scope.state.teamFor(dept);
-      if (team != null) teamFilter.select(team.id);
-    }
+    // The workspace scope is the single source of truth; TeamFilterNotifier
+    // mirrors it automatically (even if teams finish loading later).
+    context.read<WorkspaceScopeNotifier>().select(dept);
   }
 
   Widget _row(String text, {required bool selected}) => Row(

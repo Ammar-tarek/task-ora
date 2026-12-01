@@ -257,6 +257,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   // are not loaded there. Every other department is unchanged.
   bool _montage = false;
   String? _employeeFilter; // null = all employees
+
+  // Load bookkeeping. Scope changes can fire several loads back to back; each
+  // gets a sequence number and only the NEWEST may update the screen, so a
+  // slow older response can never overwrite a newer one (e.g. briefly showing
+  // another department's events). [_loading] drives a thin progress bar so a
+  // reload never looks like a frozen calendar.
+  int _loadSeq = 0;
+  bool _loading = false;
+  String? _loadedScopeKey;
   Map<String, Color> _employeeColors = const {};
   Map<String, String> _employeeNames = const {};
 
@@ -299,7 +308,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _onScopeChanged() {
-    if (mounted) _loadEvents();
+    if (!mounted) return;
+    // Only reload when the department scope REALLY changed.
+    final key = _scope?.state.scopeKey;
+    if (key != null && key == _loadedScopeKey) return;
+    _loadEvents();
   }
 
   /// Events to render. Department/role filtering is enforced by the database
@@ -325,18 +338,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return st.isGlobal ? st.teamFor(Department.montage)?.id : st.ownTeam?.id;
   }
 
-  Future<void> _loadMontageTasks() async {
+  Future<void> _loadMontageTasks(int seq) async {
     final teamId = _montageTeamId();
     final tasks = teamId == null
         ? const <TaskModel>[]
         : await TaskRepository.fetchStartedTasksForCalendar(teamId);
-    if (!mounted) return;
+    if (!mounted || seq != _loadSeq) return; // a newer load superseded this one
     final spans = MontageTaskSpan.fromTasks(tasks);
     final names = <String, String>{
       for (final sp in spans) sp.employeeId: sp.employeeName,
     };
     final colors = EmployeeColors.assign(names.keys);
     setState(() {
+      _loading = false;
       _montage = true;
       _employeeNames = names;
       _employeeColors = colors;
@@ -371,15 +385,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _loadEvents() async {
+    final seq = ++_loadSeq;
+    _loadedScopeKey = _scope?.state.scopeKey ??
+        context.read<WorkspaceScopeNotifier>().state.scopeKey;
+    if (mounted && !_loading) setState(() => _loading = true);
     final profile = context.read<AuthNotifier>().profile;
     if (_isMontageWorkspace(profile)) {
-      await _loadMontageTasks();
+      await _loadMontageTasks(seq);
       return;
     }
     if (_montage) {
       setState(() {
         _montage = false;
         _employeeFilter = null;
+        // Never show Montage task bars under another department's header.
+        _events = [];
       });
     }
     final List<CalEventData> data;
@@ -399,8 +419,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         scopedTeamId: scopeTeamId,
       );
     }
-    if (!mounted) return;
+    if (!mounted || seq != _loadSeq) return; // superseded by a newer load
     setState(() {
+      _loading = false;
       _events = data
           .map(
             (e) => CalEvent(
@@ -477,6 +498,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
       body: Column(
         children: [
           if (_montage) _buildEmployeeFilter() else _buildTeamLegend(),
+          SizedBox(
+            height: 2,
+            child: _loading
+                ? LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppColors.gold,
+                    backgroundColor: Colors.transparent,
+                  )
+                : null,
+          ),
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),

@@ -19,7 +19,6 @@ import '../../core/constants/departments.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/providers/theme_controller.dart';
 import '../../core/providers/locale_controller.dart';
-import '../../core/providers/team_filter_notifier.dart';
 import '../../core/providers/workspace_scope_notifier.dart';
 import '../../core/l10n/app_strings.dart';
 import '../tasks/task_detail_sheet.dart';
@@ -57,7 +56,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // The admin "view by team" / department scope. Reload the dashboard whenever
   // the selected department changes so stats stay scoped to it.
-  TeamFilterNotifier? _teamFilter;
   // Drop stale aggregates if the department changed before the load finished.
   final _loadTok = LoadToken();
   WorkspaceScopeNotifier? _scope;
@@ -72,11 +70,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tf = context.read<TeamFilterNotifier>();
-    if (!identical(tf, _teamFilter)) {
-      _teamFilter?.removeListener(_onScopeChanged);
-      _teamFilter = tf..addListener(_onScopeChanged);
-    }
     final sc = context.read<WorkspaceScopeNotifier>();
     if (!identical(sc, _scope)) {
       _scope?.removeListener(_onScopeChanged);
@@ -90,7 +83,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   @override
   void dispose() {
-    _teamFilter?.removeListener(_onScopeChanged);
     _scope?.removeListener(_onScopeChanged);
     super.dispose();
   }
@@ -539,6 +531,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                             'team',
                             Icons.groups_outlined,
                             () => context.push('/team'),
+                          ),
+                        // WiFi attendance — admin only, per department.
+                        if (DashboardQuickActions.showAttendance(profile))
+                          _QuickActionData(
+                            'attendance',
+                            Icons.wifi_tethering,
+                            () => context.push('/attendance'),
                           ),
                         // Department-scoped Client directory — admin/manager.
                         if (DashboardQuickActions.showClients(profile))

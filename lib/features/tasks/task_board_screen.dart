@@ -94,7 +94,6 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
   TaskPermissions? _perms;
 
   final List<NotionColumn> _customColumns = [];
-  TeamFilterNotifier? _teamFilter;
   WorkspaceScopeNotifier? _scope;
   // Drop a load's result if the admin switched department before it finished.
   final _loadTok = LoadToken();
@@ -137,9 +136,9 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scope = context.read<WorkspaceScopeNotifier>()..addListener(_onTeamChange);
-      _teamFilter = context.read<TeamFilterNotifier>()
-        ..loadTeams()
-        ..addListener(_onTeamChange);
+      // TeamFilterNotifier mirrors the scope — listening to the scope alone
+      // avoids a double reload on every department switch.
+      context.read<TeamFilterNotifier>().loadTeams();
       _load();
     });
     // Live refresh when tasks change anywhere.
@@ -206,7 +205,6 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
     _searchController.dispose();
     RealtimeService.instance.unlisten(_onRealtime);
     _scope?.removeListener(_onTeamChange);
-    _teamFilter?.removeListener(_onTeamChange);
     super.dispose();
   }
 

@@ -43,7 +43,6 @@ class _TaskTableScreenState extends State<TaskTableScreen>
   static const _colPrefsKey = 'task_table_hidden_cols';
 
   TaskPermissions? _perms;
-  TeamFilterNotifier? _teamFilter;
   WorkspaceScopeNotifier? _scope;
 
 
@@ -87,9 +86,9 @@ class _TaskTableScreenState extends State<TaskTableScreen>
     ).animate(CurvedAnimation(parent: _pageAnim, curve: Curves.easeOut));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _scope = context.read<WorkspaceScopeNotifier>()..addListener(_onTeamChange);
-      _teamFilter = context.read<TeamFilterNotifier>()
-        ..loadTeams()
-        ..addListener(_onTeamChange);
+      // TeamFilterNotifier mirrors the scope — listening to the scope alone
+      // avoids a double reload on every department switch.
+      context.read<TeamFilterNotifier>().loadTeams();
       await _loadHiddenCols();
       _load();
     });
@@ -98,7 +97,6 @@ class _TaskTableScreenState extends State<TaskTableScreen>
   @override
   void dispose() {
     _scope?.removeListener(_onTeamChange);
-    _teamFilter?.removeListener(_onTeamChange);
     _pageAnim.dispose();
     super.dispose();
   }

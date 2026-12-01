@@ -202,13 +202,31 @@ class _BottomNavShellState extends State<BottomNavShell> {
     final activeColor = isDark ? AppColors.gold : AppColors.primary;
     final inactiveColor = AppColors.onSurfaceVariant.withValues(alpha: 0.7);
 
+    // The workspace header renders only for department-switching users
+    // (admins / super admins) — same condition WorkspaceHeaderBar uses.
+    final showHeader =
+        context.select<WorkspaceScopeNotifier, bool>((s) => s.isGlobal);
+
     return Scaffold(
       body: Column(
         children: [
           // Persistent "return to department selection" control — only renders
           // for users authorized to switch departments (admins / super admins).
-          const WorkspaceHeaderBar(),
-          Expanded(child: widget.shell),
+          // On phones the header owns the status-bar inset (SafeArea), and the
+          // tab screens below get that inset REMOVED — otherwise each tab's own
+          // AppBar/SafeArea adds the status-bar height again, leaving an empty
+          // gap under the header (Android). Desktop/web have no inset → no-op.
+          if (showHeader)
+            const SafeArea(bottom: false, child: WorkspaceHeaderBar()),
+          Expanded(
+            child: showHeader
+                ? MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: widget.shell,
+                  )
+                : widget.shell,
+          ),
         ],
       ),
       // Fewer than 2 destinations (Production = Calendar only): no bottom bar —
