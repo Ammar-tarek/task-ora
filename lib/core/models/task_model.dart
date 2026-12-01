@@ -25,6 +25,10 @@ class TaskModel {
   final String? startDate; // ClickUp start date (timestamptz ISO string)
   final int? timeEstimateMinutes; // estimate in whole minutes
   final int? sortOrder; // manual sibling order; null → order by created_at
+  /// When work first started (tasks.started_at, server-stamped on the first
+  /// move out of not_started). Null = never started, or the column is not yet
+  /// migrated. Drives the Montage calendar task bars.
+  final String? startedAt;
   final double? cost;
   final int completionPercentage;
   final String? boardId;
@@ -56,6 +60,7 @@ class TaskModel {
     this.startDate,
     this.timeEstimateMinutes,
     this.sortOrder,
+    this.startedAt,
     this.cost,
     required this.completionPercentage,
     this.boardId,
@@ -93,6 +98,7 @@ class TaskModel {
       startDate: m['start_date'] as String?,
       timeEstimateMinutes: (m['time_estimate_minutes'] as num?)?.toInt(),
       sortOrder: (m['sort_order'] as num?)?.toInt(),
+      startedAt: m['started_at'] as String?,
       cost: (m['cost'] as num?)?.toDouble(),
       completionPercentage: m['completion_percentage'] as int? ?? 0,
       boardId: m['board_id'] as String?,
@@ -292,6 +298,7 @@ class TaskModel {
       startDate: startDate,
       timeEstimateMinutes: timeEstimateMinutes,
       sortOrder: sortOrder,
+      startedAt: startedAt,
       cost: cost,
       completionPercentage: completionPercentage ?? this.completionPercentage,
       boardId: boardId,
@@ -326,6 +333,13 @@ class TaskAssignee {
   /// once every active assignee has this set.
   final String? submittedAt;
 
+  /// When this employee was assigned (task_assignees.assigned_at).
+  final String? assignedAt;
+
+  /// This employee's LAST submit time (task_assignees.finished_at). Unlike
+  /// [submittedAt] it survives the approve / changes-requested reset.
+  final String? finishedAt;
+
   /// Name of whoever assigned this row (task_assignees.assigned_by → profile).
   final String? assignerName;
 
@@ -337,6 +351,8 @@ class TaskAssignee {
     this.respondedAt,
     this.responseReason,
     this.submittedAt,
+    this.assignedAt,
+    this.finishedAt,
     this.assignerName,
   });
 
@@ -358,6 +374,8 @@ class TaskAssignee {
       respondedAt: m['responded_at'] as String?,
       responseReason: m['response_reason'] as String?,
       submittedAt: m['submitted_at'] as String?,
+      assignedAt: m['assigned_at'] as String?,
+      finishedAt: m['finished_at'] as String?,
       assignerName: assigner?['full_name'] as String?,
     );
   }

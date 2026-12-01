@@ -671,6 +671,29 @@ class TaskRepository {
     }
   }
 
+  /// Montage calendar: every STARTED task of [teamId], with each assignee's
+  /// assigned / submitted / finished timestamps for the calendar bars.
+  /// RLS still decides what the viewer may see. Returns [] when the
+  /// started_at / finished_at migration is not applied yet (query error).
+  static Future<List<TaskModel>> fetchStartedTasksForCalendar(String teamId) async {
+    try {
+      final data = await _client
+          .from('tasks')
+          .select(
+            '*, task_assignees(*, profile:profiles!task_assignees_profile_id_fkey(full_name))',
+          )
+          .eq('team_id', teamId)
+          .not('started_at', 'is', null)
+          .order('started_at', ascending: true);
+      return (data as List)
+          .map((m) => TaskModel.fromMap(m as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      debugPrint('fetchStartedTasksForCalendar: $e');
+      return [];
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════════════════════
   // Legacy fetch (kept for backward compat — prefer fetchTasksForProfile)
   // ═══════════════════════════════════════════════════════════════════════════

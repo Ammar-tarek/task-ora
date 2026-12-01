@@ -7,6 +7,7 @@ import '../../core/models/profile_model.dart';
 import '../../core/models/task_model.dart';
 import '../../core/providers/workspace_scope_notifier.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/utils/app_time.dart';
 
 /// One selectable team member.
 class TeamMember {
@@ -87,6 +88,15 @@ class AssignmentRejection {
   final String reason;
   final String at; // created_at ISO
   const AssignmentRejection({required this.taskTitle, required this.reason, required this.at});
+
+  /// First day of the (Egypt-time) month the rejection happened in, or null
+  /// when the timestamp is unparseable.
+  DateTime? get month {
+    final parsed = DateTime.tryParse(at);
+    if (parsed == null) return null;
+    final local = AppTime.cairo(parsed);
+    return DateTime(local.year, local.month);
+  }
 }
 
 class TeamPerformanceRepository {
@@ -182,6 +192,23 @@ class TeamPerformanceRepository {
       final a = t.assigneeFor(employeeId);
       return EmployeeTaskRow(task: t, response: a?.response, responseReason: a?.responseReason);
     }).toList();
+  }
+
+  /// Rows whose task belongs to [month] (first day of month). Uses the same
+  /// TaskModel.monthAnchor rule as the task board (due date, else created
+  /// date), so the two views always agree. [month] == null → all time.
+  static List<EmployeeTaskRow> rowsInMonth(List<EmployeeTaskRow> rows, DateTime? month) {
+    if (month == null) return rows;
+    return rows.where((r) => r.task.monthAnchor == month).toList();
+  }
+
+  /// Rejections that happened in [month]. [month] == null → all time.
+  static List<AssignmentRejection> rejectionsInMonth(
+    List<AssignmentRejection> rejections,
+    DateTime? month,
+  ) {
+    if (month == null) return rejections;
+    return rejections.where((r) => r.month == month).toList();
   }
 
   /// Pure, single-bucket summary (unit-tested, no DB).

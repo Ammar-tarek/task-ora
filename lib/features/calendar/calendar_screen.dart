@@ -9,8 +9,12 @@ import '../../core/constants/departments.dart';
 import '../../core/providers/locale_controller.dart';
 import '../../core/models/client_model.dart';
 import '../../core/models/profile_model.dart';
+import '../../core/models/task_model.dart';
 import '../../core/providers/workspace_scope_notifier.dart';
 import 'calendar_attendee_scope.dart';
+import 'montage_task_spans.dart';
+import '../../core/repositories/task_repository.dart';
+import '../tasks/task_detail_sheet.dart';
 import 'start_reminder_offsets.dart';
 import '../../core/repositories/client_repository.dart';
 import '../../core/services/supabase_service.dart';
@@ -39,6 +43,9 @@ class CalEvent {
     this.shootingHours,
     this.finalVideoDuration,
     this.teamId,
+    this.taskId,
+    this.employeeId,
+    this.isOpen = false,
   });
   final String id;
   final String title;
@@ -59,6 +66,18 @@ class CalEvent {
 
   /// Owning department team (events.team_id). Null for unassigned/legacy events.
   final String? teamId;
+
+  /// Montage calendar task bar: the task this bar belongs to. Null for a normal
+  /// calendar event. A task bar is one employee's work span on one task.
+  final String? taskId;
+
+  /// Montage task bar: the employee whose work this bar shows.
+  final String? employeeId;
+
+  /// Montage task bar: work still open (bar runs to today).
+  final bool isOpen;
+
+  bool get isTaskSpan => taskId != null;
   // Actual hours spent shooting. Independent of scheduled time and finalVideoDuration.
   final double? shootingHours;
   // Duration in hours of the final delivered video. Independent of the others.
@@ -84,6 +103,9 @@ class CalEvent {
     shootingHours: shootingHours,
     finalVideoDuration: finalVideoDuration,
     teamId: teamId,
+    taskId: taskId,
+    employeeId: employeeId,
+    isOpen: isOpen,
   );
 }
 
@@ -229,6 +251,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   // Unread notification count, for the AppBar bell badge.
   int _unreadNotifs = 0;
 
+  // ── Montage mode ──────────────────────────────────────────────────────────
+  // In the Montage department the calendar shows ONLY task bars (one per
+  // employee per started task, Start work → Submit for review). Normal events
+  // are not loaded there. Every other department is unchanged.
+  bool _montage = false;
+  String? _employeeFilter; // null = all employees
+  Map<String, Color> _employeeColors = const {};
+  Map<String, String> _employeeNames = const {};
+
   @override
   void initState() {
     super.initState();
@@ -273,10 +304,84 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   /// Events to render. Department/role filtering is enforced by the database
   /// RLS at fetch time, so no client-side security filtering happens here.
-  List<CalEvent> get _displayEvents => _events;
+  /// In Montage mode the employee filter narrows the task bars.
+  List<CalEvent> get _displayEvents {
+    if (!_montage || _employeeFilter == null) return _events;
+    return _events.where((e) => e.employeeId == _employeeFilter).toList();
+  }
+
+  /// True when the active workspace is the Montage department (any role
+  /// except client). Admins: the selected department; managers/employees:
+  /// their own department.
+  bool _isMontageWorkspace(ProfileModel? profile) {
+    if (profile == null || profile.isClient) return false;
+    return context.read<WorkspaceScopeNotifier>().effectiveDepartment ==
+        Department.montage;
+  }
+
+  /// The Montage team id for the current viewer, or null if not resolved yet.
+  String? _montageTeamId() {
+    final st = context.read<WorkspaceScopeNotifier>().state;
+    return st.isGlobal ? st.teamFor(Department.montage)?.id : st.ownTeam?.id;
+  }
+
+  Future<void> _loadMontageTasks() async {
+    final teamId = _montageTeamId();
+    final tasks = teamId == null
+        ? const <TaskModel>[]
+        : await TaskRepository.fetchStartedTasksForCalendar(teamId);
+    if (!mounted) return;
+    final spans = MontageTaskSpan.fromTasks(tasks);
+    final names = <String, String>{
+      for (final sp in spans) sp.employeeId: sp.employeeName,
+    };
+    final colors = EmployeeColors.assign(names.keys);
+    setState(() {
+      _montage = true;
+      _employeeNames = names;
+      _employeeColors = colors;
+      // Drop a filter for an employee who no longer has any bar.
+      if (_employeeFilter != null && !names.containsKey(_employeeFilter)) {
+        _employeeFilter = null;
+      }
+      _events = spans
+          .map(
+            (sp) => CalEvent(
+              id: sp.id,
+              title: sp.title,
+              // Whole days: start of the first day → end of the last day.
+              start: sp.startDay,
+              end: DateTime(sp.endDay.year, sp.endDay.month, sp.endDay.day, 23, 59),
+              color: colors[sp.employeeId] ?? AppColors.primary,
+              isAllDay: true,
+              status: sp.status,
+              teamId: teamId,
+              taskId: sp.taskId,
+              employeeId: sp.employeeId,
+              isOpen: sp.isOpen,
+              attendeeNames: [sp.employeeName],
+              attendeeIds: [sp.employeeId],
+              assigneeInitials: sp.employeeName.trim().isEmpty
+                  ? null
+                  : sp.employeeName.trim().substring(0, 1).toUpperCase(),
+            ),
+          )
+          .toList();
+    });
+  }
 
   Future<void> _loadEvents() async {
     final profile = context.read<AuthNotifier>().profile;
+    if (_isMontageWorkspace(profile)) {
+      await _loadMontageTasks();
+      return;
+    }
+    if (_montage) {
+      setState(() {
+        _montage = false;
+        _employeeFilter = null;
+      });
+    }
     final List<CalEventData> data;
     if (profile?.isClient == true) {
       // Clients keep their existing client-specific visibility (events linked to
@@ -371,7 +476,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       floatingActionButton: _buildFab(profile),
       body: Column(
         children: [
-          _buildTeamLegend(),
+          if (_montage) _buildEmployeeFilter() else _buildTeamLegend(),
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
@@ -477,6 +582,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget? _buildFab(ProfileModel? profile) {
+    // Montage calendar shows task bars only — tasks are created on the board.
+    if (_montage) return null;
     final canAddEvent =
         profile == null ||
         profile.isAdmin ||
@@ -488,6 +595,81 @@ class _CalendarScreenState extends State<CalendarScreen> {
       backgroundColor: AppColors.primary,
       tooltip: 'Add event',
       child: const Icon(Icons.add, color: AppColors.gold),
+    );
+  }
+
+  /// Montage: employee chips — colour key AND filter. "All" + one chip per
+  /// employee who has a bar, each with how many bars they have in this month.
+  Widget _buildEmployeeFilter() {
+    final ids = _employeeNames.keys.toList()
+      ..sort((a, b) => _employeeNames[a]!
+          .toLowerCase()
+          .compareTo(_employeeNames[b]!.toLowerCase()));
+    final monthStart = DateTime(_focusedDate.year, _focusedDate.month, 1);
+    final nextMonth = DateTime(_focusedDate.year, _focusedDate.month + 1, 1);
+    int countFor(String? id) => _events
+        .where((e) => id == null || e.employeeId == id)
+        .where((e) => !e.end.isBefore(monthStart) && e.start.isBefore(nextMonth))
+        .length;
+
+    Widget chip({required String? id, required String label, Color? color}) {
+      final selected = _employeeFilter == id;
+      final c = color ?? AppColors.primary;
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          selected: selected,
+          showCheckmark: false,
+          onSelected: (_) => setState(() => _employeeFilter = id),
+          avatar: color == null
+              ? null
+              : Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+                ),
+          label: Text('$label · ${countFor(id)}'),
+          selectedColor: c.withValues(alpha: 0.18),
+          backgroundColor: AppColors.surfaceContainerLowest,
+          labelStyle: AppTextStyles.bodySm.copyWith(
+            color: selected ? c : AppColors.onSurface,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(color: selected ? c : AppColors.outlineVariant),
+          ),
+          visualDensity: VisualDensity.compact,
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      color: AppColors.surfaceContainerLowest,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      child: ids.isEmpty
+          ? Text(
+              'No started tasks yet. A task appears here once its employee '
+              'presses Start work.',
+              style: AppTextStyles.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            )
+          : SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  chip(id: null, label: 'All'),
+                  for (final id in ids)
+                    chip(
+                      id: id,
+                      label: _employeeNames[id]!,
+                      color: _employeeColors[id],
+                    ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -522,7 +704,53 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ],
       );
 
+  /// Tap on any calendar item: task bars open the task, events open as before.
+  void _onItemTap(CalEvent e) {
+    if (e.isTaskSpan) {
+      _openTask(e.taskId!);
+    } else {
+      _showEventDetail(e);
+    }
+  }
+
+  void _openTask(String taskId) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => TaskDetailSheet(taskId: taskId, onUpdated: _loadEvents),
+    );
+  }
+
+  List<CalEvent> get _taskSpans =>
+      _montage ? _displayEvents.where((e) => e.isTaskSpan).toList() : const [];
+
   Widget _buildBody() {
+    if (_montage && _view == _CalView.week) {
+      return _SpanWeekBody(
+        weekStart: _weekStart(_focusedDate),
+        selectedDate: _selectedDate,
+        today: _today,
+        spans: _taskSpans,
+        eventsForDay: _eventsForDay,
+        onDayTap: (d) => setState(() {
+          _selectedDate = d;
+          _focusedDate = d;
+        }),
+        onEventTap: _onItemTap,
+      );
+    }
+    if (_montage && _view == _CalView.day) {
+      return _AgendaForDay(
+        day: _focusedDate,
+        events: _eventsForDay(_focusedDate),
+        onEventTap: _onItemTap,
+      );
+    }
     switch (_view) {
       case _CalView.month:
         return _MonthBody(
@@ -530,8 +758,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           selectedDate: _selectedDate,
           today: _today,
           eventsForDay: _eventsForDay,
+          spans: _taskSpans,
           onDayTap: (d) => setState(() => _selectedDate = d),
-          onEventTap: _showEventDetail,
+          onEventTap: _onItemTap,
         );
       case _CalView.week:
         return _WeekBody(
@@ -728,6 +957,7 @@ class _MonthBody extends StatelessWidget {
     required this.eventsForDay,
     required this.onDayTap,
     required this.onEventTap,
+    this.spans = const [],
   });
   final DateTime focusedDate;
   final DateTime selectedDate;
@@ -735,6 +965,9 @@ class _MonthBody extends StatelessWidget {
   final List<CalEvent> Function(DateTime) eventsForDay;
   final ValueChanged<DateTime> onDayTap;
   final ValueChanged<CalEvent> onEventTap;
+
+  /// Montage task bars, drawn as continuous lines across day cells.
+  final List<CalEvent> spans;
 
   @override
   Widget build(BuildContext context) {
@@ -766,6 +999,8 @@ class _MonthBody extends StatelessWidget {
             today: today,
             eventsForDay: eventsForDay,
             onDayTap: onDayTap,
+            spans: spans,
+            onSpanTap: onEventTap,
           ),
         ),
         Container(height: 1, color: AppColors.outlineVariant),
@@ -790,12 +1025,19 @@ class _MonthGrid extends StatelessWidget {
     required this.today,
     required this.eventsForDay,
     required this.onDayTap,
+    this.spans = const [],
+    this.onSpanTap,
   });
   final DateTime focusedDate;
   final DateTime selectedDate;
   final DateTime today;
   final List<CalEvent> Function(DateTime) eventsForDay;
   final ValueChanged<DateTime> onDayTap;
+  final List<CalEvent> spans;
+  final ValueChanged<CalEvent>? onSpanTap;
+
+  /// Max task-bar lanes drawn per week row; the rest show as "+N" per day.
+  static const int _maxLanes = 3;
 
   @override
   Widget build(BuildContext context) {
@@ -813,8 +1055,40 @@ class _MonthGrid extends StatelessWidget {
       color: AppColors.surfaceContainerLowest,
       child: Column(
         children: List.generate(rows, (week) {
+          // ── Task-bar lanes for this week row (Montage) ──
+          final weekStart = DateTime(
+            focusedDate.year,
+            focusedDate.month,
+            1 - startOffset + week * 7,
+          );
+          // Only in-month columns are real day cells; clip bars to them.
+          final firstCol = week == 0 ? startOffset : 0;
+          final lastCol = (startOffset + daysInMonth - 1 - week * 7).clamp(0, 6);
+          final placements = spans.isEmpty
+              ? const <SpanPlacement<CalEvent>>[]
+              : SpanLanes.layout<CalEvent>(
+                  weekStart: weekStart,
+                  items: spans,
+                  startOf: (e) => e.start,
+                  endOf: (e) => e.end,
+                );
+          final visible = placements.where((p) => p.lane < _maxLanes).toList();
+          final laneCount = visible.isEmpty
+              ? 0
+              : visible.map((p) => p.lane).reduce((a, b) => a > b ? a : b) + 1;
+          final hiddenByCol = <int, int>{};
+          for (final p in placements.where((p) => p.lane >= _maxLanes)) {
+            for (var c = p.startCol; c <= p.endCol; c++) {
+              hiddenByCol[c] = (hiddenByCol[c] ?? 0) + 1;
+            }
+          }
           return Expanded(
-            child: Row(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final cw = box.maxWidth / 7;
+                return Stack(
+                  children: [
+            Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: List.generate(7, (dow) {
                 final cellIndex = week * 7 + dow;
@@ -844,7 +1118,11 @@ class _MonthGrid extends StatelessWidget {
                 );
                 final isToday = _isSameDay(cellDate, today);
                 final isSelected = _isSameDay(cellDate, selectedDate);
-                final dayEvents = eventsForDay(cellDate);
+                // Task bars are drawn as an overlay; cells list only events.
+                final dayEvents = eventsForDay(
+                  cellDate,
+                ).where((e) => !e.isTaskSpan).toList();
+                final hiddenSpans = hiddenByCol[dow] ?? 0;
                 final isWeekend = dow >= 5;
 
                 return Expanded(
@@ -915,6 +1193,20 @@ class _MonthGrid extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                          // Room for the overlaid task-bar lanes.
+                          if (laneCount > 0)
+                            SizedBox(height: laneCount * _kSpanLaneH),
+                          if (hiddenSpans > 0)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 2),
+                              child: Text(
+                                '+$hiddenSpans more',
+                                style: AppTextStyles.bodySm.copyWith(
+                                  fontSize: 9,
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ...dayEvents
                               .take(4)
                               .map(
@@ -967,6 +1259,29 @@ class _MonthGrid extends StatelessWidget {
                   ),
                 );
               }),
+            ),
+                    // Continuous task bars (one Positioned per week segment).
+                    for (final p in visible)
+                      if (p.endCol >= firstCol && p.startCol <= lastCol)
+                        Positioned(
+                          top: _kSpanTop + p.lane * _kSpanLaneH,
+                          left: (p.startCol < firstCol ? firstCol : p.startCol) * cw + 1,
+                          width: ((p.endCol > lastCol ? lastCol : p.endCol) -
+                                      (p.startCol < firstCol ? firstCol : p.startCol) +
+                                      1) *
+                                  cw -
+                              2,
+                          height: _kSpanLaneH - 2,
+                          child: _SpanBar(
+                            event: p.item,
+                            roundLeft: !p.continuesLeft && p.startCol >= firstCol,
+                            roundRight: !p.continuesRight && p.endCol <= lastCol,
+                            onTap: onSpanTap == null ? null : () => onSpanTap!(p.item),
+                          ),
+                        ),
+                  ],
+                );
+              },
             ),
           );
         }),
@@ -1042,6 +1357,13 @@ class _AgendaEventTile extends StatelessWidget {
   final VoidCallback onTap;
 
   String _timeLabel() {
+    if (event.isTaskSpan) {
+      String d(DateTime x) => '${_monthShort[x.month - 1]} ${x.day}';
+      final who = event.attendeeNames.isEmpty ? '' : '${event.attendeeNames.first} · ';
+      return event.isOpen
+          ? '$who${d(event.start)} → in progress'
+          : '$who${d(event.start)} → ${d(event.end)}';
+    }
     if (event.isAllDay) return 'All day';
     final s = event.start;
     final e = event.end;
@@ -1116,6 +1438,245 @@ class _AgendaEventTile extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+// ── Montage task bars ──────────────────────────────────────────────────────────
+// Vertical geometry shared by the month grid overlay and its cell spacer:
+// cell top padding (4) + day circle (26) + gap (2).
+const double _kSpanTop = 32;
+const double _kSpanLaneH = 15;
+
+/// One segment of a task bar. Square ends where the bar continues into the
+/// previous / next week; open (still in progress) bars fade at the right end.
+class _SpanBar extends StatelessWidget {
+  const _SpanBar({
+    required this.event,
+    required this.roundLeft,
+    required this.roundRight,
+    this.onTap,
+    this.fontSize = 9,
+  });
+  final CalEvent event;
+  final bool roundLeft;
+  final bool roundRight;
+  final VoidCallback? onTap;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    const r = Radius.circular(4);
+    final c = event.color;
+    return Tooltip(
+      message: event.attendeeNames.isEmpty
+          ? event.title
+          : '${event.title} · ${event.attendeeNames.first}',
+      waitDuration: const Duration(milliseconds: 400),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.only(
+              topLeft: roundLeft ? r : Radius.zero,
+              bottomLeft: roundLeft ? r : Radius.zero,
+              topRight: roundRight ? r : Radius.zero,
+              bottomRight: roundRight ? r : Radius.zero,
+            ),
+            gradient: LinearGradient(
+              colors: event.isOpen && roundRight
+                  ? [c, c, c.withValues(alpha: 0.35)]
+                  : [c, c, c],
+              stops: const [0, 0.7, 1],
+            ),
+          ),
+          child: Text(
+            event.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.bodySm.copyWith(
+              fontSize: fontSize,
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              height: 1.1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Montage week view: day header + task-bar lanes (Gantt style) + the agenda
+/// of the selected day. Replaces the hourly grid, which is meaningless for
+/// whole-day work spans.
+class _SpanWeekBody extends StatelessWidget {
+  const _SpanWeekBody({
+    required this.weekStart,
+    required this.selectedDate,
+    required this.today,
+    required this.spans,
+    required this.eventsForDay,
+    required this.onDayTap,
+    required this.onEventTap,
+  });
+  final DateTime weekStart;
+  final DateTime selectedDate;
+  final DateTime today;
+  final List<CalEvent> spans;
+  final List<CalEvent> Function(DateTime) eventsForDay;
+  final ValueChanged<DateTime> onDayTap;
+  final ValueChanged<CalEvent> onEventTap;
+
+  static const double _laneH = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    final ws = DateTime(weekStart.year, weekStart.month, weekStart.day);
+    final days = List.generate(7, (i) => DateTime(ws.year, ws.month, ws.day + i));
+    final placements = SpanLanes.layout<CalEvent>(
+      weekStart: ws,
+      items: spans,
+      startOf: (e) => e.start,
+      endOf: (e) => e.end,
+    );
+    final lanes = placements.isEmpty
+        ? 0
+        : placements.map((p) => p.lane).reduce((a, b) => a > b ? a : b) + 1;
+    final selectedInWeek = days.any((d) => _isSameDay(d, selectedDate));
+    final agendaDay = selectedInWeek ? selectedDate : days.first;
+
+    return Column(
+      children: [
+        Container(
+          color: AppColors.surfaceContainerLowest,
+          child: Row(
+            children: days.map((d) {
+              final isToday = _isSameDay(d, today);
+              final isSel = _isSameDay(d, agendaDay);
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => onDayTap(d),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: isSel ? AppColors.primary : AppColors.outlineVariant,
+                          width: isSel ? 2 : 0.5,
+                        ),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _dayShort[d.weekday - 1].toUpperCase(),
+                          style: AppTextStyles.labelCaps.copyWith(
+                            color: isToday ? AppColors.goldDark : AppColors.onSurfaceVariant,
+                            fontSize: 10,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: isToday ? AppColors.goldDark : Colors.transparent,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${d.day}',
+                            style: AppTextStyles.bodyMd.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isToday ? AppColors.onPrimary : AppColors.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        Container(
+          color: AppColors.surfaceContainerLowest,
+          constraints: const BoxConstraints(maxHeight: 240),
+          child: lanes == 0
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: Text(
+                      'No task work this week',
+                      style: AppTextStyles.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                )
+              : SingleChildScrollView(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      final cw = box.maxWidth / 7;
+                      return SizedBox(
+                        height: lanes * _laneH + 8,
+                        child: Stack(
+                          children: [
+                            // Day column guides.
+                            Row(
+                              children: List.generate(
+                                7,
+                                (i) => Expanded(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: i >= 5
+                                          ? AppColors.surface.withValues(alpha: 0.5)
+                                          : Colors.transparent,
+                                      border: Border(
+                                        right: BorderSide(
+                                          color: AppColors.outlineVariant,
+                                          width: 0.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            for (final p in placements)
+                              Positioned(
+                                top: 4 + p.lane * _laneH,
+                                left: p.startCol * cw + 2,
+                                width: (p.endCol - p.startCol + 1) * cw - 4,
+                                height: _laneH - 4,
+                                child: _SpanBar(
+                                  event: p.item,
+                                  roundLeft: !p.continuesLeft,
+                                  roundRight: !p.continuesRight,
+                                  fontSize: 11,
+                                  onTap: () => onEventTap(p.item),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
+        Container(height: 1, color: AppColors.outlineVariant),
+        Expanded(
+          child: _AgendaForDay(
+            day: agendaDay,
+            events: eventsForDay(agendaDay),
+            onEventTap: onEventTap,
+          ),
+        ),
+      ],
     );
   }
 }
