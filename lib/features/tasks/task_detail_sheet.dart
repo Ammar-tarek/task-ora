@@ -25,6 +25,7 @@ import '../../core/models/task_status_option.dart';
 import '../../core/models/client_model.dart';
 import '../../core/models/team_model.dart';
 import '../../core/utils/task_permissions.dart';
+import '../../core/widgets/keyboard_aware_sheet.dart';
 import '../../core/utils/task_handoff_lock.dart';
 import '../../core/services/n8n_service.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -166,8 +167,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       _status = task.status;
       // Stored as a UTC instant; show the Egypt wall-clock in the picker so it
       // round-trips through AppTime.fromCairoToUtc on save.
-      final parsedDue =
-          task.dueDate != null ? DateTime.tryParse(task.dueDate!) : null;
+      final parsedDue = task.dueDate != null
+          ? DateTime.tryParse(task.dueDate!)
+          : null;
       _dueDate = parsedDue != null ? AppTime.cairo(parsedDue) : null;
       _progress = task.completionPercentage.toDouble();
       _selectedAssigneeIds = task.assignees.map((a) => a.profileId).toList();
@@ -352,9 +354,13 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         status: _status,
         dueDate: _dueDate == null
             ? null
-            : AppTime.fromCairoToUtc(_dueDate!.year, _dueDate!.month,
-                    _dueDate!.day, _dueDate!.hour, _dueDate!.minute)
-                .toIso8601String(),
+            : AppTime.fromCairoToUtc(
+                _dueDate!.year,
+                _dueDate!.month,
+                _dueDate!.day,
+                _dueDate!.hour,
+                _dueDate!.minute,
+              ).toIso8601String(),
         completionPercentage: _progress.round(),
         cost: costVal,
         clientId: _clientId,
@@ -446,7 +452,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   Future<void> _acceptAssignment() async {
     setState(() => _reviewing = true);
     try {
-      final err = await TaskRepository.respondToAssignment(widget.taskId, accept: true);
+      final err = await TaskRepository.respondToAssignment(
+        widget.taskId,
+        accept: true,
+      );
       if (err != null) {
         _showSnack(err, isError: true);
         return;
@@ -552,7 +561,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   Future<void> _approve() async {
     setState(() => _reviewing = true);
     try {
-      final err = await TaskRepository.reviewTask(widget.taskId, approved: true);
+      final err = await TaskRepository.reviewTask(
+        widget.taskId,
+        approved: true,
+      );
       if (err != null) {
         _showSnack(err, isError: true);
         return;
@@ -590,7 +602,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, reasonCtrl.text.trim()),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-            child: const Text('Send Back', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Send Back',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -644,7 +659,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   /// trigger rejects it if the caller is not an admin/team manager.
   Future<void> _persistPaymentIfChanged(String uid) async {
     if (!_isMontageTask) return;
-    if (_paymentStatus == null || _paymentStatus == _initialPaymentStatus) return;
+    if (_paymentStatus == null || _paymentStatus == _initialPaymentStatus) {
+      return;
+    }
     await TaskRepository.updatePaymentStatus(
       widget.taskId,
       _paymentStatus!,
@@ -792,7 +809,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     if (profile == null || _task == null) return;
 
     final isCurrentlyArchived = _task!.isArchived;
-    final actionName = isCurrentlyArchived ? 'unarchive and retrieve' : 'archive';
+    final actionName = isCurrentlyArchived
+        ? 'unarchive and retrieve'
+        : 'archive';
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -908,7 +927,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               }
               Navigator.pop(ctx);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: Colors.black),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.gold,
+              foregroundColor: Colors.black,
+            ),
             child: const Text('Insert Link'),
           ),
         ],
@@ -1028,22 +1050,31 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   // ── Handoff (direct-transfer) UI gates — mirror the DB guards/policies ─────
   // DB is authoritative; these only decide what to show/enable.
   bool get _viewerGlobalAdmin =>
-      _perms.profile.isAdmin || _perms.profile.isSuperAdmin; // == DB is_global_admin
+      _perms.profile.isAdmin ||
+      _perms.profile.isSuperAdmin; // == DB is_global_admin
   bool get _taskTransferred =>
       _task != null && (_task!.handoffFromTeamId ?? '').isNotEmpty;
   String? get _viewerTeam => _perms.profile.teamId;
   bool get _viewerReceivingSide =>
-      _task?.teamId != null && _viewerTeam != null && _viewerTeam == _task!.teamId;
+      _task?.teamId != null &&
+      _viewerTeam != null &&
+      _viewerTeam == _task!.teamId;
+
   /// Sending department (and any non-receiving, non-admin viewer) on a
   /// transferred task: strictly read-only.
   bool get _senderReadOnly =>
       _taskTransferred && !_viewerGlobalAdmin && !_viewerReceivingSide;
+
   /// Task-definition editable: only a global admin on a transferred task; the
   /// normal role rules apply on any non-transferred task.
   bool get _defEditable => !_taskTransferred || _viewerGlobalAdmin;
+
   /// Receiving-team manager may manage assignment only (no definition edit).
   bool get _assignmentOnly =>
-      _taskTransferred && !_viewerGlobalAdmin && _viewerReceivingSide && _perms.canEditFull;
+      _taskTransferred &&
+      !_viewerGlobalAdmin &&
+      _viewerReceivingSide &&
+      _perms.canEditFull;
 
   /// This viewer's own assignee row (employee), or null.
   TaskAssignee? get _myAssignment {
@@ -1114,7 +1145,8 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   /// Empty when there is nothing to show.
   List<Widget> _reviewBanner() {
     final isChanges =
-        _task?.status == 'changes_requested' || _reviewDecision == 'changes_requested';
+        _task?.status == 'changes_requested' ||
+        _reviewDecision == 'changes_requested';
     if (_reviewDecision == null && _task?.status != 'changes_requested') {
       return const [];
     }
@@ -1136,7 +1168,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           children: [
             Row(
               children: [
-                Icon(isChanges ? Icons.undo : Icons.verified, size: 16, color: color),
+                Icon(
+                  isChanges ? Icons.undo : Icons.verified,
+                  size: 16,
+                  color: color,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   '$title$who',
@@ -1187,82 +1223,76 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   @override
   Widget build(BuildContext context) {
     context.watch<LocaleController>();
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    // Mirror the create-task sheet: content-height sheet that scrolls freely.
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.72,
-        ),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceContainerLowest,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: _loading
-            ? const SizedBox(
-                height: 250,
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.gold),
-                ),
-              )
-            : _error != null
-            ? SizedBox(
-                height: 250,
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: 40,
-                        color: AppColors.error,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(_error!, style: AppTextStyles.labelMd),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: _load,
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : SingleChildScrollView(
+    // Content-height sheet that scrolls freely and stays visible above the
+    // on-screen keyboard (it used to go all white when typing on phones).
+    return KeyboardAwareSheet(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLowest,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      child: _loading
+          ? const SizedBox(
+              height: 250,
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.gold),
+              ),
+            )
+          : _error != null
+          ? SizedBox(
+              height: 250,
+              child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildHandle(),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                      child: _buildBody(),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 40,
+                      color: AppColors.error,
                     ),
-                    if (_isMontageTask)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        child: _montageHierarchySection(),
-                      ),
-                    if (_isMontageTask)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        child: MontageLinksSection(
-                          taskId: widget.taskId,
-                          uploadedBy: _perms.profile.id,
-                          canEdit: _perms.profile.isClient != true,
-                        ),
-                      ),
-                    if (_isMontageTask && _canMontageClientApprove())
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                        child: _montageClientApproveButton(),
-                      ),
-                    _buildActions(),
                     const SizedBox(height: 12),
+                    Text(_error!, style: AppTextStyles.labelMd),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
                   ],
                 ),
               ),
-      ),
+            )
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHandle(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: _buildBody(),
+                  ),
+                  if (_isMontageTask)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: _montageHierarchySection(),
+                    ),
+                  if (_isMontageTask)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: MontageLinksSection(
+                        taskId: widget.taskId,
+                        uploadedBy: _perms.profile.id,
+                        canEdit: _perms.profile.isClient != true,
+                      ),
+                    ),
+                  if (_isMontageTask && _canMontageClientApprove())
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: _montageClientApproveButton(),
+                    ),
+                  _buildActions(),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
     );
   }
 
@@ -1304,20 +1334,25 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                     onTap: () => _openMontageTask(a.id),
                     child: Text(
                       a.title,
-                      style: AppTextStyles.bodySm
-                          .copyWith(color: AppColors.gold),
+                      style: AppTextStyles.bodySm.copyWith(
+                        color: AppColors.gold,
+                      ),
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Icon(Icons.chevron_right,
-                        size: 14, color: AppColors.onSurfaceVariant),
+                    child: Icon(
+                      Icons.chevron_right,
+                      size: 14,
+                      color: AppColors.onSurfaceVariant,
+                    ),
                   ),
                 ],
                 Text(
                   _task?.title ?? '',
-                  style: AppTextStyles.bodySm
-                      .copyWith(fontWeight: FontWeight.w700),
+                  style: AppTextStyles.bodySm.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -1325,25 +1360,35 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           ],
           Row(
             children: [
-              Icon(Icons.account_tree_outlined,
-                  size: 16, color: AppColors.onSurfaceVariant),
+              Icon(
+                Icons.account_tree_outlined,
+                size: 16,
+                color: AppColors.onSurfaceVariant,
+              ),
               const SizedBox(width: 6),
-              Text('Subtasks (${_montageChildren.length})',
-                  style: AppTextStyles.labelMd),
+              Text(
+                'Subtasks (${_montageChildren.length})',
+                style: AppTextStyles.labelMd,
+              ),
               const Spacer(),
               TextButton.icon(
                 onPressed: canChild ? _createMontageSubtask : null,
                 icon: const Icon(Icons.add, size: 16),
-                label: Text(canChild ? 'Add subtask' : 'Max depth $kMaxTaskDepth'),
+                label: Text(
+                  canChild ? 'Add subtask' : 'Max depth $kMaxTaskDepth',
+                ),
               ),
             ],
           ),
           if (_montageChildren.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text('No subtasks yet',
-                  style: AppTextStyles.bodySm
-                      .copyWith(color: AppColors.onSurfaceVariant)),
+              child: Text(
+                'No subtasks yet',
+                style: AppTextStyles.bodySm.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
             )
           else
             for (final c in _montageChildren)
@@ -1353,13 +1398,19 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      Icon(Icons.subdirectory_arrow_right,
-                          size: 14, color: AppColors.onSurfaceVariant),
+                      Icon(
+                        Icons.subdirectory_arrow_right,
+                        size: 14,
+                        color: AppColors.onSurfaceVariant,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(c.title,
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.bodyMd),
+                        child: Text(
+                          c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodyMd,
+                        ),
                       ),
                       TStatusChip(label: c.statusLabel),
                     ],
@@ -1408,13 +1459,16 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   Future<void> _montageClientApprove() async {
     final uid = _perms.profile.id;
     setState(() => _approving = true);
-    final err =
-        await TaskRepository.montageClientApprove(widget.taskId, actorId: uid);
+    final err = await TaskRepository.montageClientApprove(
+      widget.taskId,
+      actorId: uid,
+    );
     if (!mounted) return;
     setState(() => _approving = false);
     if (err != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Approve failed: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Approve failed: $err')));
     } else {
       widget.onUpdated?.call();
       _load();
@@ -1571,7 +1625,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           decoration: InputDecoration(
             labelText: S.t('title').toUpperCase(),
             hintText: S.t('task_title'),
-            prefixIcon: const Icon(Icons.title, color: AppColors.gold, size: 18),
+            prefixIcon: const Icon(
+              Icons.title,
+              color: AppColors.gold,
+              size: 18,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1597,101 +1655,101 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         if (_showAdvancedEditFields) ...[
           // Priority
           _SectionLabel('PRIORITY'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
-            _PriorityChip(
-              'low',
-              'Low',
-              AppColors.statusLow,
-              _priority,
-              (v) => setState(() => _priority = v),
-            ),
-            _PriorityChip(
-              'medium',
-              'Medium',
-              AppColors.statusMedium,
-              _priority,
-              (v) => setState(() => _priority = v),
-            ),
-            _PriorityChip(
-              'high',
-              'High',
-              AppColors.statusHigh,
-              _priority,
-              (v) => setState(() => _priority = v),
-            ),
-            _PriorityChip(
-              'critical',
-              'Critical',
-              AppColors.error,
-              _priority,
-              (v) => setState(() => _priority = v),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              _PriorityChip(
+                'low',
+                'Low',
+                AppColors.statusLow,
+                _priority,
+                (v) => setState(() => _priority = v),
+              ),
+              _PriorityChip(
+                'medium',
+                'Medium',
+                AppColors.statusMedium,
+                _priority,
+                (v) => setState(() => _priority = v),
+              ),
+              _PriorityChip(
+                'high',
+                'High',
+                AppColors.statusHigh,
+                _priority,
+                (v) => setState(() => _priority = v),
+              ),
+              _PriorityChip(
+                'critical',
+                'Critical',
+                AppColors.error,
+                _priority,
+                (v) => setState(() => _priority = v),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
 
-        // Status
-        Row(
-          children: [
-            _SectionLabel('STATUS'),
-            const Spacer(),
-            TextButton.icon(
-              icon: const Icon(Icons.tune, size: 14, color: AppColors.gold),
-              label: Text(
-                _perms.profile.isAdmin ? 'Edit Options' : 'View Options',
-                style: AppTextStyles.bodySm.copyWith(color: AppColors.gold),
-              ),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-              ),
-              onPressed: _showStatusOptionsManager,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: _statusOptions
-              .map(
-                (opt) => _StatusChip(
-                  opt.label,
-                  opt.displayLabel,
-                  _status,
-                  (v) => setState(() => _status = v),
+          // Status
+          Row(
+            children: [
+              _SectionLabel('STATUS'),
+              const Spacer(),
+              TextButton.icon(
+                icon: const Icon(Icons.tune, size: 14, color: AppColors.gold),
+                label: Text(
+                  _perms.profile.isAdmin ? 'Edit Options' : 'View Options',
+                  style: AppTextStyles.bodySm.copyWith(color: AppColors.gold),
                 ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 18),
-
-        // Montage-only reel PAYMENT STATUS selector (Paid / Not Paid / Done).
-        // Distinct from completion status above. Editable by admin/manager;
-        // employees see it read-only (server trigger also enforces this).
-        if (_isMontageTask) ...[
-          _SectionLabel('PAYMENT STATUS'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                ),
+                onPressed: _showStatusOptionsManager,
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 6,
-            children: TaskModel.montagePaymentOptions
+            children: _statusOptions
                 .map(
                   (opt) => _StatusChip(
-                    opt.$1,
-                    opt.$2,
-                    _paymentStatus ?? '',
-                    _perms.canEditFull
-                        ? (v) => setState(() => _paymentStatus = v)
-                        : (_) {},
+                    opt.label,
+                    opt.displayLabel,
+                    _status,
+                    (v) => setState(() => _status = v),
                   ),
                 )
                 .toList(),
           ),
           const SizedBox(height: 18),
-        ],
+
+          // Montage-only reel PAYMENT STATUS selector (Paid / Not Paid / Done).
+          // Distinct from completion status above. Editable by admin/manager;
+          // employees see it read-only (server trigger also enforces this).
+          if (_isMontageTask) ...[
+            _SectionLabel('PAYMENT STATUS'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: TaskModel.montagePaymentOptions
+                  .map(
+                    (opt) => _StatusChip(
+                      opt.$1,
+                      opt.$2,
+                      _paymentStatus ?? '',
+                      _perms.canEditFull
+                          ? (v) => setState(() => _paymentStatus = v)
+                          : (_) {},
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 18),
+          ],
         ],
 
         // Due date
@@ -1706,159 +1764,156 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         if (_showAdvancedEditFields) ...[
           // Progress
           Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _SectionLabel('PROGRESS'),
-            Text(
-              '${_progress.round()}%',
-              style: AppTextStyles.labelMd.copyWith(color: AppColors.gold),
-            ),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Slider(
-          value: _progress,
-          min: 0,
-          max: 100,
-          divisions: 20,
-          activeColor: AppColors.gold,
-          inactiveColor: AppColors.outlineVariant,
-          onChanged: (v) => setState(() => _progress = v),
-        ),
-        const SizedBox(height: 14),
-
-        // Cost
-        TextField(
-          controller: _costCtrl,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'COST',
-            hintText: 'e.g. 1500.00',
-            prefixIcon: Icon(
-              Icons.monetization_on_outlined,
-              color: AppColors.gold,
-              size: 18,
-            ),
-          ),
-        ),
-        // Department (only for Admin)
-        if (_perms.profile.isAdmin) ...[
-          _SectionLabel('DEPARTMENT'),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String?>(
-            initialValue: _selectedTeamId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              hintText: 'Select department/team',
-              prefixIcon: const Icon(
-                Icons.group_outlined,
-                color: AppColors.gold,
-                size: 18,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-            ),
-            items: _teams
-                .map(
-                  (t) => DropdownMenuItem<String?>(
-                    value: t.id,
-                    child: Text(t.name, overflow: TextOverflow.ellipsis),
-                  ),
-                )
-                .toList(),
-            onChanged: _onTeamChanged,
-          ),
-          const SizedBox(height: 18),
-        ],
-
-        // Client
-        _SectionLabel('CLIENT'),
-        const SizedBox(height: 8),
-        if (_clients.isEmpty)
-          Text(
-            'No clients — create one in the Clients section.',
-            style: AppTextStyles.bodySm.copyWith(
-              color: AppColors.onSurfaceVariant,
-            ),
-          )
-        else
-          DropdownButtonFormField<String?>(
-            initialValue: _clientId,
-            isExpanded: true,
-            decoration: InputDecoration(
-              hintText: 'No client attached',
-              prefixIcon: const Icon(
-                Icons.business_outlined,
-                color: AppColors.gold,
-                size: 18,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-            ),
-            items: [
-              const DropdownMenuItem<String?>(
-                value: null,
-                child: Text('— No client —'),
-              ),
-              ..._clients.map(
-                (c) => DropdownMenuItem<String?>(
-                  value: c.id,
-                  child: Text(c.companyName, overflow: TextOverflow.ellipsis),
-                ),
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _SectionLabel('PROGRESS'),
+              Text(
+                '${_progress.round()}%',
+                style: AppTextStyles.labelMd.copyWith(color: AppColors.gold),
               ),
             ],
-            onChanged: (val) => setState(() => _clientId = val),
           ),
-        if (_clientId != null) ...[
-          const SizedBox(height: 8),
-          Container(
-            // Clip the tile's ink/overlay to the rounded box so the Material
-            // layer and the white background don't overlap at the corners.
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.outlineVariant),
-            ),
-            child: SwitchListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-              activeThumbColor: AppColors.gold,
-              value: _hiddenFromClient,
-              onChanged: (v) => setState(() => _hiddenFromClient = v),
-              title: Text(
-                'Hide from client',
-                style: AppTextStyles.bodyMd,
+          const SizedBox(height: 4),
+          Slider(
+            value: _progress,
+            min: 0,
+            max: 100,
+            divisions: 20,
+            activeColor: AppColors.gold,
+            inactiveColor: AppColors.outlineVariant,
+            onChanged: (v) => setState(() => _progress = v),
+          ),
+          const SizedBox(height: 14),
+
+          // Cost
+          TextField(
+            controller: _costCtrl,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: 'COST',
+              hintText: 'e.g. 1500.00',
+              prefixIcon: Icon(
+                Icons.monetization_on_outlined,
+                color: AppColors.gold,
+                size: 18,
               ),
-              subtitle: Text(
-                _hiddenFromClient
-                    ? 'The client will not see this task in their portal.'
-                    : 'The client can see this task in their portal.',
-                style: AppTextStyles.bodySm.copyWith(
-                  color: AppColors.onSurfaceVariant,
+            ),
+          ),
+          // Department (only for Admin)
+          if (_perms.profile.isAdmin) ...[
+            _SectionLabel('DEPARTMENT'),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String?>(
+              initialValue: _selectedTeamId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                hintText: 'Select department/team',
+                prefixIcon: const Icon(
+                  Icons.group_outlined,
+                  color: AppColors.gold,
+                  size: 18,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
                 ),
               ),
-              secondary: Icon(
-                _hiddenFromClient
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: _hiddenFromClient
-                    ? AppColors.error
-                    : AppColors.onSurfaceVariant,
+              items: _teams
+                  .map(
+                    (t) => DropdownMenuItem<String?>(
+                      value: t.id,
+                      child: Text(t.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: _onTeamChanged,
+            ),
+            const SizedBox(height: 18),
+          ],
+
+          // Client
+          _SectionLabel('CLIENT'),
+          const SizedBox(height: 8),
+          if (_clients.isEmpty)
+            Text(
+              'No clients — create one in the Clients section.',
+              style: AppTextStyles.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            )
+          else
+            DropdownButtonFormField<String?>(
+              initialValue: _clientId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                hintText: 'No client attached',
+                prefixIcon: const Icon(
+                  Icons.business_outlined,
+                  color: AppColors.gold,
+                  size: 18,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
+                ),
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('— No client —'),
+                ),
+                ..._clients.map(
+                  (c) => DropdownMenuItem<String?>(
+                    value: c.id,
+                    child: Text(c.companyName, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ],
+              onChanged: (val) => setState(() => _clientId = val),
+            ),
+          if (_clientId != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              // Clip the tile's ink/overlay to the rounded box so the Material
+              // layer and the white background don't overlap at the corners.
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.surfaceContainerLowest,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.outlineVariant),
+              ),
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                activeThumbColor: AppColors.gold,
+                value: _hiddenFromClient,
+                onChanged: (v) => setState(() => _hiddenFromClient = v),
+                title: Text('Hide from client', style: AppTextStyles.bodyMd),
+                subtitle: Text(
+                  _hiddenFromClient
+                      ? 'The client will not see this task in their portal.'
+                      : 'The client can see this task in their portal.',
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                secondary: Icon(
+                  _hiddenFromClient
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: _hiddenFromClient
+                      ? AppColors.error
+                      : AppColors.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-        ],
-        const SizedBox(height: 18),
+          ],
+          const SizedBox(height: 18),
         ],
 
         // Assignees
@@ -2048,7 +2103,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(_task?.dueDateDisplay ?? '—', style: AppTextStyles.bodyMd),
+          child: Text(
+            _task?.dueDateDisplay ?? '—',
+            style: AppTextStyles.bodyMd,
+          ),
         ),
         const SizedBox(height: 8),
         const Divider(),
@@ -2093,10 +2151,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           Text('No comments yet', style: AppTextStyles.bodySm)
         else
           Column(
-            children: _comments.map((c) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _CommentTile(comment: c),
-            )).toList(),
+            children: _comments
+                .map(
+                  (c) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _CommentTile(comment: c),
+                  ),
+                )
+                .toList(),
           ),
 
         if (_perms.canAddComment) ...[
@@ -2130,7 +2192,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                   // Insert Link — any commenter (including employees) can add a
                   // direct link into their comment.
                   IconButton(
-                    icon: const Icon(Icons.link, color: AppColors.gold, size: 20),
+                    icon: const Icon(
+                      Icons.link,
+                      color: AppColors.gold,
+                      size: 20,
+                    ),
                     tooltip: 'Insert Link into Comment',
                     onPressed: _showInsertLinkDialog,
                   ),
@@ -2194,7 +2260,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         const SizedBox(height: 6),
         Text(
           'Not started yet — the clock starts when someone presses Start work.',
-          style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+          style: AppTextStyles.bodySm.copyWith(
+            color: AppColors.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 18),
       ];
@@ -2218,7 +2286,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           if (sessions.length > 1)
             Text(
               'Total ${TaskWorkSession.formatDuration(total)} · ${sessions.length} rounds',
-              style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+              style: AppTextStyles.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
         ],
       ),
@@ -2227,12 +2297,18 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: (current.isOpen ? AppColors.statusInProgress : AppColors.statusDone)
-              .withValues(alpha: 0.07),
+          color:
+              (current.isOpen
+                      ? AppColors.statusInProgress
+                      : AppColors.statusDone)
+                  .withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: (current.isOpen ? AppColors.statusInProgress : AppColors.statusDone)
-                .withValues(alpha: 0.35),
+            color:
+                (current.isOpen
+                        ? AppColors.statusInProgress
+                        : AppColors.statusDone)
+                    .withValues(alpha: 0.35),
           ),
         ),
         child: Column(
@@ -2248,9 +2324,13 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 Text(
                   current.isOpen
                       ? 'Working · ${TaskWorkSession.formatDuration(current.durationAt(nowUtc))}'
-                      : TaskWorkSession.formatDuration(current.durationAt(nowUtc)),
+                      : TaskWorkSession.formatDuration(
+                          current.durationAt(nowUtc),
+                        ),
                   style: AppTextStyles.labelMd.copyWith(
-                    color: current.isOpen ? AppColors.statusInProgress : AppColors.statusDone,
+                    color: current.isOpen
+                        ? AppColors.statusInProgress
+                        : AppColors.statusDone,
                   ),
                 ),
               ],
@@ -2335,7 +2415,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           width: 40,
           child: Text(
             label,
-            style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+            style: AppTextStyles.bodySm.copyWith(
+              color: AppColors.onSurfaceVariant,
+            ),
           ),
         ),
         Expanded(
@@ -2367,38 +2449,42 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         _SectionLabel('EDIT HISTORY'),
         const SizedBox(height: 10),
         Column(
-          children: _editLogs.map((log) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.edit_note_rounded,
-                  size: 16,
-                  color: AppColors.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+          children: _editLogs
+              .map(
+                (log) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
                     children: [
-                      Text(log.editorName, style: AppTextStyles.labelMd),
-                      if (log.summary != null)
-                        Text(
-                          log.summary!,
-                          style: AppTextStyles.bodySm.copyWith(
-                            color: AppColors.onSurfaceVariant,
-                          ),
+                      Icon(
+                        Icons.edit_note_rounded,
+                        size: 16,
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(log.editorName, style: AppTextStyles.labelMd),
+                            if (log.summary != null)
+                              Text(
+                                log.summary!,
+                                style: AppTextStyles.bodySm.copyWith(
+                                  color: AppColors.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
                         ),
+                      ),
+                      Text(
+                        log.timeDisplay,
+                        style: AppTextStyles.dataSm.copyWith(fontSize: 11),
+                      ),
                     ],
                   ),
                 ),
-                Text(
-                  log.timeDisplay,
-                  style: AppTextStyles.dataSm.copyWith(fontSize: 11),
-                ),
-              ],
-            ),
-          )).toList(),
+              )
+              .toList(),
         ),
       ],
     );
@@ -2451,9 +2537,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       final canStart = s == 'not_started';
       // This employee already submitted their part — waiting on teammates.
       final mineSubmitted = a?.submittedAt != null;
-      final canSubmit = !mineSubmitted && const {
-        'not_started', 'in_progress', 'changes_requested', 'on_hold'
-      }.contains(s);
+      final canSubmit =
+          !mineSubmitted &&
+          const {
+            'not_started',
+            'in_progress',
+            'changes_requested',
+            'on_hold',
+          }.contains(s);
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
@@ -2484,9 +2575,15 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                       ),
                       icon: _reviewing
                           ? _Spinner()
-                          : const Icon(Icons.check, size: 18, color: Colors.white),
-                      label: const Text('Accept Task',
-                          style: TextStyle(color: Colors.white)),
+                          : const Icon(
+                              Icons.check,
+                              size: 18,
+                              color: Colors.white,
+                            ),
+                      label: const Text(
+                        'Accept Task',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ),
                   ),
                 ],
@@ -2502,9 +2599,15 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                       backgroundColor: AppColors.statusInProgress,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    icon: const Icon(Icons.play_arrow, size: 18, color: Colors.white),
-                    label: const Text('Start Work',
-                        style: TextStyle(color: Colors.white)),
+                    icon: const Icon(
+                      Icons.play_arrow,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                    label: const Text(
+                      'Start Work',
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -2520,9 +2623,15 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                     ),
                     icon: _reviewing
                         ? _Spinner()
-                        : const Icon(Icons.task_alt, size: 18, color: Colors.white),
-                    label: const Text('Submit for Review',
-                        style: TextStyle(color: Colors.white)),
+                        : const Icon(
+                            Icons.task_alt,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                    label: const Text(
+                      'Submit for Review',
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -2532,15 +2641,21 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               if (mineSubmitted && s != 'employee_done') ...[
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.statusDone.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.hourglass_top,
-                          size: 18, color: AppColors.statusDone),
+                      const Icon(
+                        Icons.hourglass_top,
+                        size: 18,
+                        color: AppColors.statusDone,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -2623,7 +2738,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                     ),
                     icon: _reviewing
                         ? _Spinner()
-                        : const Icon(Icons.verified, size: 18, color: Colors.white),
+                        : const Icon(
+                            Icons.verified,
+                            size: 18,
+                            color: Colors.white,
+                          ),
                     label: const Text(
                       'Approve',
                       style: TextStyle(color: Colors.white),
@@ -2714,7 +2833,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               // Compact icon-only delete — hidden on a transferred task (a dept
               // cannot delete it; admin override only). DB enforces this too.
               if (_task != null &&
-                  TaskHandoffLock.canDelete(_task!, isGlobalAdmin: _viewerGlobalAdmin)) ...[
+                  TaskHandoffLock.canDelete(
+                    _task!,
+                    isGlobalAdmin: _viewerGlobalAdmin,
+                  )) ...[
                 SizedBox(
                   width: 48,
                   child: OutlinedButton(
@@ -2734,7 +2856,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               // Archive / Unarchive toggle for admins & managers (not on a
               // transferred task for a non-admin — definition is locked).
               // Hidden in the Marketing workspace (team's request).
-              if (_perms.canEditFull && _task != null && _defEditable && !_isMarketing) ...[
+              if (_perms.canEditFull &&
+                  _task != null &&
+                  _defEditable &&
+                  !_isMarketing) ...[
                 SizedBox(
                   width: 48,
                   child: OutlinedButton(
@@ -2769,7 +2894,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                   onPressed: busy ? null : _save,
                   child: _saving
                       ? _Spinner()
-                      : Text(_assignmentOnly ? 'Save Assignment' : 'Save Changes'),
+                      : Text(
+                          _assignmentOnly ? 'Save Assignment' : 'Save Changes',
+                        ),
                 ),
               ),
             ],
@@ -2863,19 +2990,27 @@ class ClickableCommentText extends StatefulWidget {
     final cleanUrl = urlStr.trim();
     if (cleanUrl.isEmpty) return;
     try {
-      final formattedUrl = cleanUrl.startsWith(RegExp(r'https?://', caseSensitive: false))
+      final formattedUrl =
+          cleanUrl.startsWith(RegExp(r'https?://', caseSensitive: false))
           ? cleanUrl
           : 'https://$cleanUrl';
       final uri = Uri.parse(formattedUrl);
 
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched) {
         await launchUrl(uri, mode: LaunchMode.platformDefault);
       }
     } catch (_) {
       try {
-        final formattedUrl = 'https://${cleanUrl.replaceAll(RegExp(r'^https?://', caseSensitive: false), '')}';
-        await launchUrl(Uri.parse(formattedUrl), mode: LaunchMode.platformDefault);
+        final formattedUrl =
+            'https://${cleanUrl.replaceAll(RegExp(r'^https?://', caseSensitive: false), '')}';
+        await launchUrl(
+          Uri.parse(formattedUrl),
+          mode: LaunchMode.platformDefault,
+        );
       } catch (_) {}
     }
   }
@@ -2923,26 +3058,27 @@ class _ClickableCommentTextState extends State<ClickableCommentText> {
     for (final match in mdRegex.allMatches(text)) {
       final label = match.group(1) ?? 'Link';
       final url = match.group(2) ?? '';
-      linkMatches.add(_CommentLinkMatch(
-        start: match.start,
-        end: match.end,
-        label: label,
-        url: url,
-      ));
+      linkMatches.add(
+        _CommentLinkMatch(
+          start: match.start,
+          end: match.end,
+          label: label,
+          url: url,
+        ),
+      );
     }
 
     for (final match in rawRegex.allMatches(text)) {
       final start = match.start;
       final end = match.end;
       final url = match.group(0) ?? '';
-      final overlaps = linkMatches.any((lm) => start < lm.end && end > lm.start);
+      final overlaps = linkMatches.any(
+        (lm) => start < lm.end && end > lm.start,
+      );
       if (!overlaps && url.isNotEmpty) {
-        linkMatches.add(_CommentLinkMatch(
-          start: start,
-          end: end,
-          label: url,
-          url: url,
-        ));
+        linkMatches.add(
+          _CommentLinkMatch(start: start, end: end, label: url, url: url),
+        );
       }
     }
 
@@ -2957,10 +3093,9 @@ class _ClickableCommentTextState extends State<ClickableCommentText> {
 
     for (final lm in linkMatches) {
       if (lm.start > lastEnd) {
-        spans.add(TextSpan(
-          text: text.substring(lastEnd, lm.start),
-          style: style,
-        ));
+        spans.add(
+          TextSpan(text: text.substring(lastEnd, lm.start), style: style),
+        );
       }
 
       final urlToOpen = lm.url;
@@ -2984,10 +3119,7 @@ class _ClickableCommentTextState extends State<ClickableCommentText> {
     }
 
     if (lastEnd < text.length) {
-      spans.add(TextSpan(
-        text: text.substring(lastEnd),
-        style: style,
-      ));
+      spans.add(TextSpan(text: text.substring(lastEnd), style: style));
     }
 
     return Text.rich(TextSpan(children: spans));
@@ -3044,7 +3176,10 @@ class _CommentTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          ClickableCommentText(text: comment.content, style: AppTextStyles.bodyMd),
+          ClickableCommentText(
+            text: comment.content,
+            style: AppTextStyles.bodyMd,
+          ),
         ],
       ),
     );

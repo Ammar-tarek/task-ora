@@ -27,6 +27,7 @@ import '../../core/utils/task_handoff_lock.dart';
 import '../../core/utils/app_time.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notion_table.dart';
+import '../../core/widgets/keyboard_aware_sheet.dart';
 import 'task_detail_sheet.dart';
 import 'montage/montage_task_table.dart';
 import 'montage/montage_task_actions.dart';
@@ -3347,13 +3348,12 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.72,
-      ),
+    // Keyboard inset is applied OUTSIDE by KeyboardAwareSheet (the sheet rises
+    // above the keyboard). It used to sit inside a fixed 72%-of-screen box,
+    // leaving ~0 px for the form on phones → the sheet went all white.
+    return KeyboardAwareSheet(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + bottom),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
