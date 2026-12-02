@@ -146,7 +146,9 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
     }
     final orderedKeys = <String>[
       ..._statusOrder.where((s) => groups.containsKey(s)),
-      ...groups.keys.where((s) => !_statusOrder.contains(s)), // safety: unknowns
+      ...groups.keys.where(
+        (s) => !_statusOrder.contains(s),
+      ), // safety: unknowns
     ];
 
     return Column(
@@ -166,8 +168,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                   for (final status in orderedKeys) ...[
                     _groupHeader(status, groups[status]!.length),
                     if (!_collapsedGroups.contains(status))
-                      for (final node
-                          in flattenVisible(groups[status]!, _expanded))
+                      for (final node in flattenVisible(
+                        groups[status]!,
+                        _expanded,
+                      ))
                         _dataRow(node),
                   ],
                 ],
@@ -261,7 +265,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('New Task'),
               style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 minimumSize: const Size(0, 32),
               ),
             ),
@@ -274,10 +281,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
             onTap: expandable.isEmpty
                 ? null
                 : () => setState(() {
-                      _expanded
-                        ..clear()
-                        ..addAll(expandable);
-                    }),
+                    _expanded
+                      ..clear()
+                      ..addAll(expandable);
+                  }),
           ),
           const SizedBox(width: 8),
           _modeButton(
@@ -380,7 +387,9 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                 alignment: Alignment.centerLeft,
                 fit: BoxFit.scaleDown,
                 child: TStatusChip(
-                    label: t.statusLabel, color: _statusColor(t.status)),
+                  label: t.statusLabel,
+                  color: _statusColor(t.status),
+                ),
               ),
             ),
             _cell('assignee', _assigneeCell(t)),
@@ -397,8 +406,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
               'start',
               t.startDate == null
                   ? _muted('—')
-                  : Text(_dateShort(t.startDate!),
-                      style: AppTextStyles.dataSm),
+                  : Text(_dateShort(t.startDate!), style: AppTextStyles.dataSm),
             ),
             _cell('due', Text(t.dueDateDisplay, style: AppTextStyles.dataSm)),
             _cell(
@@ -420,7 +428,9 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
     return SizedBox(
       width: col.width,
       // fill = tight width so an inner Row's Flexible can shrink (title cell).
-      child: fill ? child : Align(alignment: Alignment.centerLeft, child: child),
+      child: fill
+          ? child
+          : Align(alignment: Alignment.centerLeft, child: child),
     );
   }
 
@@ -468,7 +478,9 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                 child: Icon(
                   Icons.chevron_right,
                   size: 18,
-                  color: isMain ? AppColors.onSurface : AppColors.onSurfaceVariant,
+                  color: isMain
+                      ? AppColors.onSurface
+                      : AppColors.onSurfaceVariant,
                 ),
               ),
             ),
@@ -528,8 +540,11 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
         // Subtask count + branch indicator beside a parent's name.
         if (node.hasChildren) ...[
           const SizedBox(width: 6),
-          Icon(Icons.account_tree_outlined,
-              size: 12, color: AppColors.onSurfaceVariant),
+          Icon(
+            Icons.account_tree_outlined,
+            size: 12,
+            color: AppColors.onSurfaceVariant,
+          ),
           const SizedBox(width: 2),
           Text(
             '${node.children.length}',
@@ -543,32 +558,66 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
     );
   }
 
+  /// Every active (not rejected) assignee, lead first: "Mahmoud +1" with
+  /// overlapping avatars; hover/long-press lists everyone and who is still
+  /// pending. Previously only the FIRST row's name was shown, so a person added
+  /// later (e.g. cascaded from the main task) never appeared in the table.
   Widget _assigneeCell(TaskModel t) {
-    final name = t.leadAssigneeName;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TAvatar(name: name, size: 20),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.bodySm,
+    final active = t.assignees.where((a) => a.response != 'rejected').toList()
+      ..sort((a, b) => (b.isLead ? 1 : 0) - (a.isLead ? 1 : 0));
+    if (active.isEmpty) {
+      return Text('—', style: AppTextStyles.bodySm);
+    }
+    final first = active.first.fullName;
+    final label = active.length == 1 ? first : '$first +${active.length - 1}';
+    final shown = active.take(3).toList();
+    return Tooltip(
+      message: active
+          .map(
+            (a) => a.isPendingResponse ? '${a.fullName} (pending)' : a.fullName,
+          )
+          .join('\n'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 20.0 + (shown.length - 1) * 12,
+            height: 20,
+            child: Stack(
+              children: [
+                for (var i = 0; i < shown.length; i++)
+                  Positioned(
+                    left: i * 12.0,
+                    child: Opacity(
+                      opacity: shown[i].isPendingResponse ? 0.55 : 1,
+                      child: TAvatar(name: shown[i].fullName, size: 20),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.bodySm,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   /// Parent rows show NESTED rollup (children-based); leaves show their own
   /// progress. Display only — no DB write, global trigger untouched.
   Widget _progressCell(TaskTreeNode node) {
-    final pct = (node.hasChildren
-            ? nestedProgress(node)
-            : node.task.completionPercentage.toDouble())
-        .round();
+    final pct =
+        (node.hasChildren
+                ? nestedProgress(node)
+                : node.task.completionPercentage.toDouble())
+            .round();
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -626,9 +675,11 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
         if (widget.onMove != null)
           PopupMenuItem(
             value: 'move',
-            child: Text(t.parentTaskId == null
-                ? 'Move under a parent'
-                : 'Move / make main task'),
+            child: Text(
+              t.parentTaskId == null
+                  ? 'Move under a parent'
+                  : 'Move / make main task',
+            ),
           ),
         if (widget.onDelete != null)
           const PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -651,8 +702,11 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.account_tree_outlined,
-                size: 40, color: AppColors.outlineVariant),
+            Icon(
+              Icons.account_tree_outlined,
+              size: 40,
+              color: AppColors.outlineVariant,
+            ),
             const SizedBox(height: 12),
             Text('No tasks yet', style: AppTextStyles.labelMd),
           ],
