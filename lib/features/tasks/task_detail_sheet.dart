@@ -18,6 +18,7 @@ import '../../core/repositories/team_repository.dart';
 import '../../core/repositories/task_status_options_repository.dart';
 import '../../core/repositories/client_repository.dart';
 import '../../core/models/task_model.dart';
+import '../../core/models/task_work_session.dart';
 import '../../core/models/profile_model.dart';
 import '../../core/utils/app_time.dart';
 import '../../core/models/task_status_option.dart';
@@ -54,6 +55,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   TaskModel? _task;
   List<ProfileModel> _allEmployees = [];
   List<TaskEditLog> _editLogs = [];
+  // Work rounds (Start work → Submit for review). null = not available
+  // (task_work_sessions migration not applied) → section hidden.
+  List<TaskWorkSession>? _workSessions;
   bool _loading = true;
   bool _saving = false;
   bool _deleting = false;
@@ -238,6 +242,8 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       if (_perms.canSeeEditHistory) {
         _editLogs = await TaskRepository.fetchEditHistory(widget.taskId);
       }
+      // Work time rounds — everyone who can see the task (RLS).
+      _workSessions = await TaskRepository.fetchWorkSessions(widget.taskId);
       if (!mounted) return;
 
       // Status options — admin bootstraps on first run; all roles just fetch
@@ -1529,6 +1535,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         const Divider(height: 24),
 
         ..._reviewBanner(),
+        ..._workTimeSection(),
 
         // Transferred into this department: definition is locked; the manager
         // may only manage assignment. (DB enforces this too.)
@@ -1958,6 +1965,7 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
 
         ..._assignmentBanner(),
         ..._reviewBanner(),
+        ..._workTimeSection(),
 
         // Description (read-only)
         if ((_task!.description ?? '').isNotEmpty) ...[
@@ -2165,6 +2173,187 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           ),
         ],
         const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  // ── Shared: work time (Start work → Submit for review) ──────────────────
+  //
+  // Current / latest round on top (Start, End, duration); earlier rounds —
+  // e.g. before a "changes requested" — listed underneath as history. Hidden
+  // when the task_work_sessions table is not available.
+  List<Widget> _workTimeSection() {
+    final sessions = _workSessions;
+    if (sessions == null) return const [];
+    final nowUtc = DateTime.now().toUtc();
+    final rounds = TaskWorkSession.newestFirst(sessions);
+
+    if (rounds.isEmpty) {
+      return [
+        _SectionLabel('WORK TIME'),
+        const SizedBox(height: 6),
+        Text(
+          'Not started yet — the clock starts when someone presses Start work.',
+          style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 18),
+      ];
+    }
+
+    final current = rounds.first;
+    final history = rounds.skip(1).toList();
+    final total = sessions.fold<Duration>(
+      Duration.zero,
+      (sum, r) => sum + r.durationAt(nowUtc),
+    );
+
+    String startText(TaskWorkSession r) =>
+        '${r.startIsEstimated ? '≈ ' : ''}${TaskWorkSession.formatMoment(r.startedAt)}';
+
+    return [
+      Row(
+        children: [
+          _SectionLabel('WORK TIME'),
+          const Spacer(),
+          if (sessions.length > 1)
+            Text(
+              'Total ${TaskWorkSession.formatDuration(total)} · ${sessions.length} rounds',
+              style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+            ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: (current.isOpen ? AppColors.statusInProgress : AppColors.statusDone)
+              .withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: (current.isOpen ? AppColors.statusInProgress : AppColors.statusDone)
+                .withValues(alpha: 0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  sessions.length > 1 ? 'Round ${current.round}' : 'Current',
+                  style: AppTextStyles.labelMd,
+                ),
+                const Spacer(),
+                Text(
+                  current.isOpen
+                      ? 'Working · ${TaskWorkSession.formatDuration(current.durationAt(nowUtc))}'
+                      : TaskWorkSession.formatDuration(current.durationAt(nowUtc)),
+                  style: AppTextStyles.labelMd.copyWith(
+                    color: current.isOpen ? AppColors.statusInProgress : AppColors.statusDone,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _workTimeRow(
+              Icons.play_circle_outline,
+              'Start',
+              startText(current),
+              current.startedByName,
+            ),
+            const SizedBox(height: 4),
+            _workTimeRow(
+              Icons.flag_outlined,
+              'End',
+              current.isOpen
+                  ? 'In progress'
+                  : TaskWorkSession.formatMoment(current.endedAt!),
+              current.isOpen ? null : current.endedByName,
+            ),
+            if (current.startIsEstimated)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  '≈ start estimated from older task history',
+                  style: AppTextStyles.bodySm.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      if (history.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Text(
+          'PREVIOUS ROUNDS',
+          style: AppTextStyles.labelCaps.copyWith(fontSize: 10),
+        ),
+        const SizedBox(height: 6),
+        for (final r in history)
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 62,
+                  child: Text('Round ${r.round}', style: AppTextStyles.labelMd),
+                ),
+                Expanded(
+                  child: Text(
+                    '${startText(r)}  →  '
+                    '${r.endedAt == null ? 'open' : TaskWorkSession.formatMoment(r.endedAt!)}',
+                    style: AppTextStyles.bodySm,
+                  ),
+                ),
+                Text(
+                  TaskWorkSession.formatDuration(r.durationAt(nowUtc)),
+                  style: AppTextStyles.dataSm,
+                ),
+              ],
+            ),
+          ),
+      ],
+      const SizedBox(height: 18),
+    ];
+  }
+
+  Widget _workTimeRow(IconData icon, String label, String value, String? by) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppColors.gold),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 40,
+          child: Text(
+            label,
+            style: AppTextStyles.bodySm.copyWith(color: AppColors.onSurfaceVariant),
+          ),
+        ),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: value, style: AppTextStyles.bodyMd),
+                if (by != null && by.isNotEmpty)
+                  TextSpan(
+                    text: '  · $by',
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

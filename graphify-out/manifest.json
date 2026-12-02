@@ -2640,9 +2640,9 @@
     "semantic_hash": ""
   },
   "lib/features/tasks/montage/montage_task_actions.dart": {
-    "mtime": 1794925010.885381,
-    "seen": 1796050183.7532597,
-    "ast_hash": "4415131b9238c6c508170df4761af570",
+    "mtime": 1796152096.03216,
+    "seen": 1796155757.8347564,
+    "ast_hash": "8adb8f0484395360fa2250b67da76cdd",
     "semantic_hash": ""
   },
   "lib/features/tasks/montage/montage_task_table.dart": {
@@ -2751,6 +2751,18 @@
     "mtime": 1796138938.591716,
     "seen": 1796150051.2605588,
     "ast_hash": "1b2ed582c58ec1b84086b99c7335510b",
+    "semantic_hash": ""
+  },
+  "lib/features/tasks/montage/subtask_numbering.dart": {
+    "mtime": 1796152194.229164,
+    "seen": 1796155757.8347683,
+    "ast_hash": "ddfa555aa31fc57611825abed9913ccf",
+    "semantic_hash": ""
+  },
+  "test/subtask_numbering_test.dart": {
+    "mtime": 1796152096.0401564,
+    "seen": 1796155757.8351443,
+    "ast_hash": "72b4dba94394d72e35dec2af36588bcf",
     "semantic_hash": ""
   },
   "package-lock.json": {

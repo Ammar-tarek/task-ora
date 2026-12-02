@@ -65,6 +65,9 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
   DateTime? _start;
   final _estimate = TextEditingController(); // minutes
   final Set<String> _assignees = {};
+  // Subtask: parent's employees pre-selected → profile id → main task the
+  // assignment comes from (so removing them there also removes them here).
+  Map<String, String> _inheritable = const {};
   final List<PendingMontageLink> _links = [];
   List<ProfileModel> _members = [];
   bool _loadingMembers = true;
@@ -128,7 +131,21 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
       final list = widget.teamId != null
           ? await ProfileRepository.fetchByTeam(widget.teamId!)
           : <ProfileModel>[];
-      if (mounted) setState(() => _members = list);
+      // New subtask: start with the main task's employees ticked.
+      final inherit = widget.parentId == null
+          ? const <String, String>{}
+          : await TaskRepository.fetchInheritableAssignees(widget.parentId!);
+      if (mounted) {
+        setState(() {
+          _members = list;
+          final memberIds = list.map((m) => m.id).toSet();
+          _inheritable = {
+            for (final e in inherit.entries)
+              if (memberIds.contains(e.key)) e.key: e.value,
+          };
+          _assignees.addAll(_inheritable.keys);
+        });
+      }
     } catch (_) {
       // leave members empty; assignment is optional
     } finally {
@@ -206,6 +223,11 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
         taskId: id,
         profileIds: _assignees.toList(),
         assignedBy: widget.createdBy,
+        // Still-ticked parent employees stay linked to the main task.
+        inheritedFrom: {
+          for (final pid in _assignees)
+            if (_inheritable[pid] != null) pid: _inheritable[pid]!,
+        },
       );
     }
     // Material / References / Final links entered on the form.
@@ -463,6 +485,17 @@ class _CreateTaskDialogState extends State<_CreateTaskDialog> {
               ),
               const SizedBox(height: 12),
               Text('Assignees', style: AppTextStyles.labelMd),
+              if (_inheritable.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Main task\'s employees are pre-selected.',
+                    style: AppTextStyles.bodySm.copyWith(
+                      color: AppColors.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 4),
               if (_loadingMembers)
                 const Padding(

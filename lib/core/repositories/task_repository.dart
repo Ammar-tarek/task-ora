@@ -5,6 +5,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/task_model.dart';
+import '../models/task_work_session.dart';
+import '../utils/assignee_diff.dart';
 import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
 import 'notification_repository.dart';
@@ -671,11 +673,36 @@ class TaskRepository {
     }
   }
 
+  /// Work rounds (Start work → Submit for review) of [taskId], oldest first.
+  /// Returns null when the task_work_sessions table is not available yet
+  /// (migration not applied) so the UI can hide the section entirely.
+  static Future<List<TaskWorkSession>?> fetchWorkSessions(String taskId) async {
+    try {
+      final data = await _client
+          .from('task_work_sessions')
+          .select(
+            'round, started_at, ended_at, end_reason, start_is_estimated, '
+            'starter:profiles!task_work_sessions_started_by_fkey(full_name), '
+            'ender:profiles!task_work_sessions_ended_by_fkey(full_name)',
+          )
+          .eq('task_id', taskId)
+          .order('round', ascending: true);
+      return (data as List)
+          .map((m) => TaskWorkSession.fromMap(m as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      debugPrint('fetchWorkSessions: $e');
+      return null;
+    }
+  }
+
   /// Montage calendar: every STARTED task of [teamId], with each assignee's
   /// assigned / submitted / finished timestamps for the calendar bars.
   /// RLS still decides what the viewer may see. Returns [] when the
   /// started_at / finished_at migration is not applied yet (query error).
-  static Future<List<TaskModel>> fetchStartedTasksForCalendar(String teamId) async {
+  static Future<List<TaskModel>> fetchStartedTasksForCalendar(
+    String teamId,
+  ) async {
     try {
       final data = await _client
           .from('tasks')
@@ -849,7 +876,9 @@ class TaskRepository {
     try {
       await _client
           .from('task_audit_log')
-          .insert(buildAuditInsert(taskId: taskId, actorId: editedBy, notes: summary));
+          .insert(
+            buildAuditInsert(taskId: taskId, actorId: editedBy, notes: summary),
+          );
     } catch (_) {}
   }
 
@@ -862,11 +891,11 @@ class TaskRepository {
     required String notes,
     String action = 'edit',
   }) => {
-        'task_id': taskId,
-        'actor_id': actorId,
-        'action': action,
-        'notes': notes,
-      };
+    'task_id': taskId,
+    'actor_id': actorId,
+    'action': action,
+    'notes': notes,
+  };
 
   // ═══════════════════════════════════════════════════════════════════════════
   // Comments
@@ -991,7 +1020,10 @@ class TaskRepository {
   /// Returns null on success, or an error message string on failure.
   static Future<String?> submitForReview(String taskId) async {
     try {
-      await _client.rpc('submit_task_for_review', params: {'p_task_id': taskId});
+      await _client.rpc(
+        'submit_task_for_review',
+        params: {'p_task_id': taskId},
+      );
       return null;
     } on PostgrestException catch (e) {
       return e.message;
@@ -1004,8 +1036,10 @@ class TaskRepository {
   /// (used while teammates have not submitted yet). Returns null on success.
   static Future<String?> unsubmitForReview(String taskId) async {
     try {
-      await _client
-          .rpc('unsubmit_task_for_review', params: {'p_task_id': taskId});
+      await _client.rpc(
+        'unsubmit_task_for_review',
+        params: {'p_task_id': taskId},
+      );
       return null;
     } on PostgrestException catch (e) {
       return e.message;
@@ -1024,11 +1058,14 @@ class TaskRepository {
     String? reason,
   }) async {
     try {
-      await _client.rpc('respond_to_assignment', params: {
-        'p_task_id': taskId,
-        'p_decision': accept ? 'accepted' : 'rejected',
-        'p_reason': reason,
-      });
+      await _client.rpc(
+        'respond_to_assignment',
+        params: {
+          'p_task_id': taskId,
+          'p_decision': accept ? 'accepted' : 'rejected',
+          'p_reason': reason,
+        },
+      );
       return null;
     } on PostgrestException catch (e) {
       return e.message;
@@ -1042,7 +1079,10 @@ class TaskRepository {
   /// date string (yyyy-MM-dd) or null to clear. Returns null on success.
   static Future<String?> updateDeadline(String taskId, String? dueDate) async {
     try {
-      await _client.from('tasks').update({'due_date': dueDate}).eq('id', taskId);
+      await _client
+          .from('tasks')
+          .update({'due_date': dueDate})
+          .eq('id', taskId);
       return null;
     } on PostgrestException catch (e) {
       return e.message;
@@ -1092,11 +1132,14 @@ class TaskRepository {
     String? reason,
   }) async {
     try {
-      await _client.rpc('review_task', params: {
-        'p_task_id': taskId,
-        'p_decision': approved ? 'approved' : 'changes_requested',
-        'p_reason': reason,
-      });
+      await _client.rpc(
+        'review_task',
+        params: {
+          'p_task_id': taskId,
+          'p_decision': approved ? 'approved' : 'changes_requested',
+          'p_reason': reason,
+        },
+      );
       return null;
     } on PostgrestException catch (e) {
       return e.message;
@@ -1125,13 +1168,14 @@ class TaskRepository {
           final title = taskData['title'] as String? ?? 'Task';
           final teamId = taskData['team_id'] as String?;
           final assignees = taskData['task_assignees'] as List? ?? [];
-          final assigneeIds =
-              assignees.map((a) => a['profile_id'] as String).toList();
+          final assigneeIds = assignees
+              .map((a) => a['profile_id'] as String)
+              .toList();
           final label = paymentStatus == 'not_paid'
               ? 'Not Paid'
               : paymentStatus == 'paid'
-                  ? 'Paid'
-                  : 'Done';
+              ? 'Paid'
+              : 'Done';
           await NotificationRepository.notifyAction(
             title: 'Payment Status Updated',
             body: 'Task "$title" payment status changed to "$label".',
@@ -1434,68 +1478,270 @@ class TaskRepository {
     );
   }
 
-  /// Replaces the task_assignees list for [taskId].
+  /// Saves the assignee list of [taskId] as a DIFF against what is stored:
+  /// only newly selected people are added (pending + notified) and only
+  /// deselected people are removed. Everyone else keeps their accept / submit
+  /// state. (The old version deleted and re-inserted every row on every save,
+  /// which reset all accepts and re-notified everybody.)
+  ///
+  /// Subtasks: people added here are also assigned to every subtask under
+  /// [taskId] (each its own pending assignment + notification); people removed
+  /// here are removed from the subtasks where the assignment came from this
+  /// task — direct subtask assignments are kept.
+  ///
+  /// [inheritedFrom]: profile id → source main task, for rows created on a
+  /// new subtask from its parent's pre-selected assignees.
   static Future<bool> assignEmployees({
     required String taskId,
     required List<String> profileIds,
     required String assignedBy,
+    Map<String, String> inheritedFrom = const {},
   }) async {
     try {
-      await _client.from('task_assignees').delete().eq('task_id', taskId);
+      final rows = await _client
+          .from('task_assignees')
+          .select('profile_id, is_lead')
+          .eq('task_id', taskId);
+      final current = <String, bool>{
+        for (final r in rows as List)
+          r['profile_id'] as String: r['is_lead'] as bool? ?? false,
+      };
+      final diff = AssigneeDiff.compute(current, profileIds);
 
-      if (profileIds.isNotEmpty) {
-        final inserts = profileIds
-            .map(
-              (pId) => {
-                'task_id': taskId,
-                'profile_id': pId,
-                'is_lead': pId == profileIds.first,
-                'assigned_by': assignedBy,
-                // response defaults to 'pending' at the DB level (see migration);
-                // not sent here so the code stays backward-compatible.
-              },
-            )
-            .toList();
-        await _client.from('task_assignees').insert(inserts);
+      if (diff.removed.isNotEmpty) {
+        await _client
+            .from('task_assignees')
+            .delete()
+            .eq('task_id', taskId)
+            .inFilter('profile_id', diff.removed);
       }
 
-      // Notify each ASSIGNEE (only) with the task title + details. Managers and
-      // admins are notified on accept/reject (respond_to_assignment → fan-out),
-      // not here. One rich notification per assignee; self-assignment is skipped
-      // (mirrors the DB rule). The old title-only DB trigger
-      // trg_notify_task_assigned is dropped by PROPOSED_assign_notification.sql
-      // so the assignee gets a single, detailed ping instead of two.
-      try {
-        final taskData = await fetchTaskDetail(taskId);
-        if (taskData != null) {
-          final title = taskData['title'] as String? ?? 'New Task';
-          final desc = (taskData['description'] as String?)?.trim() ?? '';
-          final due = (taskData['due_date'] as String?)?.trim() ?? '';
-          final priority = (taskData['priority'] as String?)?.trim() ?? '';
-          final buf = StringBuffer('Task: $title');
-          if (desc.isNotEmpty) buf.write('\n$desc');
-          if (due.isNotEmpty) buf.write('\nDue: $due');
-          if (priority.isNotEmpty) buf.write('\nPriority: $priority');
-          final body = buf.toString();
-          for (final pid in profileIds) {
-            if (pid == assignedBy) continue; // no self-ping
-            await NotificationRepository.createNotification(
-              recipientId: pid,
-              type: 'task_assigned',
-              title: 'New task assigned to you',
-              body: body,
-              referenceType: 'task',
-              referenceId: taskId,
-            );
+      if (diff.added.isNotEmpty) {
+        await _insertAssignees([
+          for (final pId in diff.added)
+            {
+              'task_id': taskId,
+              'profile_id': pId,
+              'is_lead': pId == diff.lead,
+              'assigned_by': assignedBy,
+              if (inheritedFrom[pId] != null)
+                'inherited_from_task_id': inheritedFrom[pId],
+              // response defaults to 'pending' at the DB level.
+            },
+        ]);
+      }
+
+      if (diff.leadChanged && diff.lead != null) {
+        await _client
+            .from('task_assignees')
+            .update({'is_lead': false})
+            .eq('task_id', taskId)
+            .neq('profile_id', diff.lead!);
+        await _client
+            .from('task_assignees')
+            .update({'is_lead': true})
+            .eq('task_id', taskId)
+            .eq('profile_id', diff.lead!);
+      }
+
+      // Notify ONLY the newly added assignees (never self).
+      if (diff.added.isNotEmpty) {
+        try {
+          final taskData = await fetchTaskDetail(taskId);
+          if (taskData != null) {
+            final body = _assignmentBody(taskData);
+            for (final pid in diff.added) {
+              if (pid == assignedBy) continue;
+              await NotificationRepository.createNotification(
+                recipientId: pid,
+                type: 'task_assigned',
+                title: 'New task assigned to you',
+                body: body,
+                referenceType: 'task',
+                referenceId: taskId,
+              );
+            }
           }
-        }
-      } catch (_) {}
+        } catch (_) {}
+      }
+
+      // Cascade to subtasks.
+      if (diff.added.isNotEmpty || diff.removed.isNotEmpty) {
+        await _cascadeToSubtasks(
+          mainTaskId: taskId,
+          added: diff.added,
+          removed: diff.removed,
+          assignedBy: assignedBy,
+        );
+      }
 
       return true;
     } on PostgrestException catch (e) {
       throw Exception('Assignees update failed [${e.code}]: ${e.message}');
     } catch (e) {
       throw Exception('Assignees update error: $e');
+    }
+  }
+
+  /// Active (not rejected) assignees of [parentId] → the main task their
+  /// assignment originates from (their own inherited source, else the parent
+  /// itself). Used to pre-select a new subtask's assignees so that removing
+  /// someone from the main task later also removes them from the new subtask.
+  static Future<Map<String, String>> fetchInheritableAssignees(
+    String parentId,
+  ) async {
+    try {
+      final rows = await _client
+          .from('task_assignees')
+          .select('*')
+          .eq('task_id', parentId);
+      return {
+        for (final r in rows as List)
+          if (r['response'] != 'rejected')
+            r['profile_id'] as String:
+                (r['inherited_from_task_id'] as String?) ?? parentId,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Body for assignment pings: title, optional "Part of", description, due
+  /// date and priority — one per line.
+  static String _assignmentBody(
+    Map<String, dynamic> taskData, {
+    String? partOf,
+  }) {
+    final title = taskData['title'] as String? ?? 'New Task';
+    final desc = (taskData['description'] as String?)?.trim() ?? '';
+    final due = (taskData['due_date'] as String?)?.trim() ?? '';
+    final priority = (taskData['priority'] as String?)?.trim() ?? '';
+    final buf = StringBuffer('Task: $title');
+    if (partOf != null && partOf.isNotEmpty) buf.write('\nPart of: $partOf');
+    if (desc.isNotEmpty) buf.write('\n$desc');
+    if (due.isNotEmpty) buf.write('\nDue: $due');
+    if (priority.isNotEmpty) buf.write('\nPriority: $priority');
+    return buf.toString();
+  }
+
+  /// Insert assignee rows. If the inherited_from_task_id column does not exist
+  /// yet (PROPOSED_task_assignee_inheritance.sql not applied), retry without it
+  /// so assigning keeps working.
+  static Future<void> _insertAssignees(List<Map<String, dynamic>> rows) async {
+    try {
+      await _client.from('task_assignees').insert(rows);
+    } on PostgrestException catch (e) {
+      final missingColumn = e.message.contains('inherited_from_task_id');
+      if (!missingColumn) rethrow;
+      await _client.from('task_assignees').insert([
+        for (final r in rows) Map.of(r)..remove('inherited_from_task_id'),
+      ]);
+    }
+  }
+
+  /// All tasks below [taskId] (children, grandchildren, …) as id → title.
+  static Future<Map<String, String>> _descendants(String taskId) async {
+    final out = <String, String>{};
+    var frontier = [taskId];
+    for (var depth = 0; depth < 10 && frontier.isNotEmpty; depth++) {
+      final data = await _client
+          .from('tasks')
+          .select('id, title')
+          .inFilter('parent_task_id', frontier);
+      final next = <String>[];
+      for (final r in data as List) {
+        final id = r['id'] as String;
+        if (out.containsKey(id) || id == taskId) continue; // cycle-safe
+        out[id] = r['title'] as String? ?? 'Subtask';
+        next.add(id);
+      }
+      frontier = next;
+    }
+    return out;
+  }
+
+  /// Assign [added] to every subtask of [mainTaskId] (skipping anyone already
+  /// on that subtask) and remove [removed] from the subtasks where their
+  /// assignment was inherited from [mainTaskId]. Best-effort: a failure here
+  /// never undoes the main task's assignment.
+  static Future<void> _cascadeToSubtasks({
+    required String mainTaskId,
+    required List<String> added,
+    required List<String> removed,
+    required String assignedBy,
+  }) async {
+    try {
+      final subs = await _descendants(mainTaskId);
+      if (subs.isEmpty) return;
+      final subIds = subs.keys.toList();
+
+      if (removed.isNotEmpty) {
+        try {
+          await _client
+              .from('task_assignees')
+              .delete()
+              .inFilter('task_id', subIds)
+              .inFilter('profile_id', removed)
+              .eq('inherited_from_task_id', mainTaskId);
+        } catch (e) {
+          // Column not migrated yet → can't tell inherited from direct
+          // assignments, so leave the subtasks untouched (never over-delete).
+          debugPrint('cascade remove skipped: $e');
+        }
+      }
+
+      if (added.isEmpty) return;
+      final existing = await _client
+          .from('task_assignees')
+          .select('task_id, profile_id')
+          .inFilter('task_id', subIds)
+          .inFilter('profile_id', added);
+      final have = {
+        for (final r in existing as List) '${r['task_id']}|${r['profile_id']}',
+      };
+      final inserts = <Map<String, dynamic>>[];
+      for (final sid in subIds) {
+        for (final pid in added) {
+          if (have.contains('$sid|$pid')) continue;
+          inserts.add({
+            'task_id': sid,
+            'profile_id': pid,
+            'is_lead': false,
+            'assigned_by': assignedBy,
+            'inherited_from_task_id': mainTaskId,
+          });
+        }
+      }
+      if (inserts.isEmpty) return;
+      await _insertAssignees(inserts);
+
+      // One notification per new subtask assignment (never self).
+      String? mainTitle;
+      try {
+        final m = await _client
+            .from('tasks')
+            .select('title')
+            .eq('id', mainTaskId)
+            .maybeSingle();
+        mainTitle = m?['title'] as String?;
+      } catch (_) {}
+      for (final row in inserts) {
+        final pid = row['profile_id'] as String;
+        if (pid == assignedBy) continue;
+        final sid = row['task_id'] as String;
+        try {
+          await NotificationRepository.createNotification(
+            recipientId: pid,
+            type: 'task_assigned',
+            title: 'New task assigned to you',
+            body: _assignmentBody({'title': subs[sid]}, partOf: mainTitle),
+            referenceType: 'task',
+            referenceId: sid,
+          );
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('cascade to subtasks failed: $e');
     }
   }
 
@@ -1520,7 +1766,9 @@ class TaskRepository {
         await logTaskEdit(
           taskId,
           editedBy,
-          newParentId == null ? 'Converted to main task' : 'Moved to new parent',
+          newParentId == null
+              ? 'Converted to main task'
+              : 'Moved to new parent',
         );
       }
       return true;
@@ -1578,7 +1826,9 @@ class TaskRepository {
   // ── Montage links (stored in task_attachments; category = file_type) ────────
 
   /// Fetch a task's link rows (id, file_name, file_url, file_type).
-  static Future<List<Map<String, dynamic>>> fetchTaskLinks(String taskId) async {
+  static Future<List<Map<String, dynamic>>> fetchTaskLinks(
+    String taskId,
+  ) async {
     try {
       final data = await _client
           .from('task_attachments')
