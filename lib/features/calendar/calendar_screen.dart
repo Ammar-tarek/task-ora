@@ -1,4 +1,5 @@
 // lib/features/calendar/calendar_screen.dart
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,7 @@ import '../tasks/task_detail_sheet.dart';
 import 'start_reminder_offsets.dart';
 import '../../core/repositories/client_repository.dart';
 import '../../core/services/supabase_service.dart';
+import '../../core/services/realtime_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_time.dart';
 
@@ -274,6 +276,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     super.initState();
     _loadEvents();
     _loadUnread();
+    // Live refresh: the Calendar tab stays alive in the background, so without
+    // this an admin's start/end correction, a hold/resume or a new event only
+    // showed after a manual Refresh.
+    RealtimeService.instance.listen(const [
+      'tasks',
+      'task_assignees',
+      'task_work_sessions',
+      'events',
+    ], _onRealtime);
+  }
+
+  void _onRealtime() {
+    if (mounted) _loadEvents();
   }
 
   /// Count this user's unread notifications for the bell badge. Best-effort —
@@ -303,6 +318,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   @override
   void dispose() {
+    RealtimeService.instance.unlisten(_onRealtime);
     _scope?.removeListener(_onScopeChanged);
     super.dispose();
   }
@@ -343,8 +359,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final tasks = teamId == null
         ? const <TaskModel>[]
         : await TaskRepository.fetchStartedTasksForCalendar(teamId);
+    // One bar per WORK ROUND (a hold leaves a gap, resume starts a new bar).
+    final rounds = await TaskRepository.fetchWorkSessionsForTasks(
+      tasks.map((t) => t.id).toList(),
+    );
     if (!mounted || seq != _loadSeq) return; // a newer load superseded this one
-    final spans = MontageTaskSpan.fromTasks(tasks);
+    final spans = rounds == null
+        ? MontageTaskSpan.fromTasks(tasks)
+        : montageSpansFromRounds(tasks, rounds);
     final names = <String, String>{
       for (final sp in spans) sp.employeeId: sp.employeeName,
     };
@@ -365,7 +387,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
               title: sp.title,
               // Whole days: start of the first day → end of the last day.
               start: sp.startDay,
-              end: DateTime(sp.endDay.year, sp.endDay.month, sp.endDay.day, 23, 59),
+              end: DateTime(
+                sp.endDay.year,
+                sp.endDay.month,
+                sp.endDay.day,
+                23,
+                59,
+              ),
               color: colors[sp.employeeId] ?? AppColors.primary,
               isAllDay: true,
               status: sp.status,
@@ -386,7 +414,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _loadEvents() async {
     final seq = ++_loadSeq;
-    _loadedScopeKey = _scope?.state.scopeKey ??
+    _loadedScopeKey =
+        _scope?.state.scopeKey ??
         context.read<WorkspaceScopeNotifier>().state.scopeKey;
     if (mounted && !_loading) setState(() => _loading = true);
     final profile = context.read<AuthNotifier>().profile;
@@ -451,10 +480,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
-  List<CalEvent> _eventsForDay(DateTime day) => _displayEvents
-      .where((e) => CalendarDaySpan.coversDay(e.start, e.end, day))
-      .toList()
-    ..sort((a, b) => a.start.compareTo(b.start));
+  List<CalEvent> _eventsForDay(DateTime day) =>
+      _displayEvents
+          .where((e) => CalendarDaySpan.coversDay(e.start, e.end, day))
+          .toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
 
   void _navigate(int delta) => setState(() {
     if (_view == _CalView.month) {
@@ -633,14 +663,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// employee who has a bar, each with how many bars they have in this month.
   Widget _buildEmployeeFilter() {
     final ids = _employeeNames.keys.toList()
-      ..sort((a, b) => _employeeNames[a]!
-          .toLowerCase()
-          .compareTo(_employeeNames[b]!.toLowerCase()));
+      ..sort(
+        (a, b) => _employeeNames[a]!.toLowerCase().compareTo(
+          _employeeNames[b]!.toLowerCase(),
+        ),
+      );
     final monthStart = DateTime(_focusedDate.year, _focusedDate.month, 1);
     final nextMonth = DateTime(_focusedDate.year, _focusedDate.month + 1, 1);
     int countFor(String? id) => _events
         .where((e) => id == null || e.employeeId == id)
-        .where((e) => !e.end.isBefore(monthStart) && e.start.isBefore(nextMonth))
+        .where(
+          (e) => !e.end.isBefore(monthStart) && e.start.isBefore(nextMonth),
+        )
         .length;
 
     Widget chip({required String? id, required String label, Color? color}) {
@@ -723,17 +757,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget _legendDot(Color c, String label) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: c, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(label, style: AppTextStyles.bodySm),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(color: c, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(label, style: AppTextStyles.bodySm),
+    ],
+  );
 
   /// Tap on any calendar item: task bars open the task, events open as before.
   void _onItemTap(CalEvent e) {
@@ -790,6 +824,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
           today: _today,
           eventsForDay: _eventsForDay,
           spans: _taskSpans,
+          // Montage: week rows always grow to fit EVERY task bar (the month
+          // scrolls when needed) — no bar is ever hidden behind "+N more".
+          expandAll: _montage,
           onDayTap: (d) => setState(() => _selectedDate = d),
           onEventTap: _onItemTap,
         );
@@ -989,6 +1026,7 @@ class _MonthBody extends StatelessWidget {
     required this.onDayTap,
     required this.onEventTap,
     this.spans = const [],
+    this.expandAll = false,
   });
   final DateTime focusedDate;
   final DateTime selectedDate;
@@ -999,6 +1037,9 @@ class _MonthBody extends StatelessWidget {
 
   /// Montage task bars, drawn as continuous lines across day cells.
   final List<CalEvent> spans;
+
+  /// "Show all tasks": week rows grow to fit every bar (the grid scrolls).
+  final bool expandAll;
 
   @override
   Widget build(BuildContext context) {
@@ -1023,7 +1064,7 @@ class _MonthBody extends StatelessWidget {
         Container(height: 1, color: AppColors.outlineVariant),
         // Dense month grid — fills most of the screen (TimeTree style).
         Expanded(
-          flex: 3,
+          flex: expandAll ? 5 : 3,
           child: _MonthGrid(
             focusedDate: focusedDate,
             selectedDate: selectedDate,
@@ -1032,6 +1073,7 @@ class _MonthBody extends StatelessWidget {
             onDayTap: onDayTap,
             spans: spans,
             onSpanTap: onEventTap,
+            expandAll: expandAll,
           ),
         ),
         Container(height: 1, color: AppColors.outlineVariant),
@@ -1058,6 +1100,7 @@ class _MonthGrid extends StatelessWidget {
     required this.onDayTap,
     this.spans = const [],
     this.onSpanTap,
+    this.expandAll = false,
   });
   final DateTime focusedDate;
   final DateTime selectedDate;
@@ -1067,8 +1110,12 @@ class _MonthGrid extends StatelessWidget {
   final List<CalEvent> spans;
   final ValueChanged<CalEvent>? onSpanTap;
 
-  /// Max task-bar lanes drawn per week row; the rest show as "+N" per day.
-  static const int _maxLanes = 3;
+  /// Every bar visible: rows grow to fit all lanes and the grid scrolls.
+  final bool expandAll;
+
+  /// Row height in "show all" mode: day number + every lane + a little air.
+  static double expandedRowHeight(int lanes) =>
+      math.max(72.0, _kSpanTop + lanes * _kSpanLaneH + 10);
 
   @override
   Widget build(BuildContext context) {
@@ -1082,242 +1129,345 @@ class _MonthGrid extends StatelessWidget {
     final totalCells = startOffset + daysInMonth;
     final rows = (totalCells / 7).ceil();
 
-    return Container(
-      color: AppColors.surfaceContainerLowest,
-      child: Column(
-        children: List.generate(rows, (week) {
-          // ── Task-bar lanes for this week row (Montage) ──
-          final weekStart = DateTime(
-            focusedDate.year,
-            focusedDate.month,
-            1 - startOffset + week * 7,
+    // [minRow]: in expandAll mode, the screen-filling height each row would
+    // have in the classic layout — rows never get shorter than that.
+    List<Widget> buildRows(double minRow) => List.generate(rows, (week) {
+      // ── Task-bar lanes for this week row (Montage) ──
+      final weekStart = DateTime(
+        focusedDate.year,
+        focusedDate.month,
+        1 - startOffset + week * 7,
+      );
+      // Only in-month columns are real day cells; clip bars to them.
+      final firstCol = week == 0 ? startOffset : 0;
+      final lastCol = (startOffset + daysInMonth - 1 - week * 7).clamp(0, 6);
+      final placements = spans.isEmpty
+          ? const <SpanPlacement<CalEvent>>[]
+          : SpanLanes.layout<CalEvent>(
+              weekStart: weekStart,
+              items: spans,
+              startOf: (e) => e.start,
+              endOf: (e) => e.end,
+            );
+      final totalLanes = placements.isEmpty
+          ? 0
+          : placements.map((p) => p.lane).reduce((a, b) => a > b ? a : b) + 1;
+      final row = LayoutBuilder(
+        builder: (context, box) {
+          final cw = box.maxWidth / 7;
+          // How many bar lanes really FIT in this row's height. If not
+          // all do, the last slot shows "+N more" instead of silently
+          // cutting bars off.
+          final fit = SpanLaneFit.compute(
+            totalLanes: totalLanes,
+            rowHeight: box.maxHeight,
+            top: _kSpanTop,
+            laneHeight: _kSpanLaneH,
           );
-          // Only in-month columns are real day cells; clip bars to them.
-          final firstCol = week == 0 ? startOffset : 0;
-          final lastCol = (startOffset + daysInMonth - 1 - week * 7).clamp(0, 6);
-          final placements = spans.isEmpty
-              ? const <SpanPlacement<CalEvent>>[]
-              : SpanLanes.layout<CalEvent>(
-                  weekStart: weekStart,
-                  items: spans,
-                  startOf: (e) => e.start,
-                  endOf: (e) => e.end,
-                );
-          final visible = placements.where((p) => p.lane < _maxLanes).toList();
-          final laneCount = visible.isEmpty
-              ? 0
-              : visible.map((p) => p.lane).reduce((a, b) => a > b ? a : b) + 1;
+          final visible = placements
+              .where((p) => p.lane < fit.visibleLanes)
+              .toList();
+          final laneCount = fit.reservedLanes;
           final hiddenByCol = <int, int>{};
-          for (final p in placements.where((p) => p.lane >= _maxLanes)) {
+          for (final p in placements.where((p) => p.lane >= fit.visibleLanes)) {
             for (var c = p.startCol; c <= p.endCol; c++) {
               hiddenByCol[c] = (hiddenByCol[c] ?? 0) + 1;
             }
           }
-          return Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final cw = box.maxWidth / 7;
-                return Stack(
-                  children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: List.generate(7, (dow) {
-                final cellIndex = week * 7 + dow;
-                final dayNum = cellIndex - startOffset + 1;
-                if (dayNum < 1 || dayNum > daysInMonth) {
+          return Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: List.generate(7, (dow) {
+                  final cellIndex = week * 7 + dow;
+                  final dayNum = cellIndex - startOffset + 1;
+                  if (dayNum < 1 || dayNum > daysInMonth) {
+                    return Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            right: BorderSide(
+                              color: AppColors.outlineVariant,
+                              width: 0.5,
+                            ),
+                            bottom: BorderSide(
+                              color: AppColors.outlineVariant,
+                              width: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  final cellDate = DateTime(
+                    focusedDate.year,
+                    focusedDate.month,
+                    dayNum,
+                  );
+                  final isToday = _isSameDay(cellDate, today);
+                  final isSelected = _isSameDay(cellDate, selectedDate);
+                  // Task bars are drawn as an overlay; cells list only events.
+                  final dayEvents = eventsForDay(
+                    cellDate,
+                  ).where((e) => !e.isTaskSpan).toList();
+                  final isWeekend = dow >= 5;
+
                   return Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          right: BorderSide(
-                            color: AppColors.outlineVariant,
-                            width: 0.5,
+                    child: GestureDetector(
+                      onTap: () => onDayTap(cellDate),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 52),
+                        clipBehavior: Clip.hardEdge,
+                        decoration: BoxDecoration(
+                          color: isSelected && !isToday
+                              ? AppColors.primary.withValues(alpha: 0.06)
+                              : isWeekend
+                              ? AppColors.surface.withValues(alpha: 0.5)
+                              : Colors.transparent,
+                          border: Border(
+                            right: BorderSide(
+                              color: AppColors.outlineVariant,
+                              width: 0.5,
+                            ),
+                            bottom: BorderSide(
+                              color: AppColors.outlineVariant,
+                              width: 0.5,
+                            ),
+                            top: isSelected
+                                ? BorderSide(color: AppColors.primary, width: 2)
+                                : BorderSide.none,
                           ),
-                          bottom: BorderSide(
-                            color: AppColors.outlineVariant,
-                            width: 0.5,
-                          ),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(4, 4, 2, 2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Align(
+                              alignment: Alignment.topCenter,
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  color: isToday
+                                      ? AppColors.goldDark
+                                      : Colors.transparent,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '$dayNum',
+                                  style: AppTextStyles.bodyMd.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: isToday || isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
+                                    color: isToday
+                                        ? AppColors.onPrimary
+                                        : isWeekend
+                                        ? AppColors.onSurfaceVariant
+                                        : AppColors.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            // Bounded + clipping so a full day's chips can never
+                            // overflow the fixed-height cell (RenderFlex bottom
+                            // overflow). Excess is clipped, not errored.
+                            Expanded(
+                              child: SingleChildScrollView(
+                                physics: const NeverScrollableScrollPhysics(),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Room for the overlaid task-bar lanes.
+                                    if (laneCount > 0)
+                                      SizedBox(height: laneCount * _kSpanLaneH),
+                                    ...dayEvents
+                                        .take(4)
+                                        .map(
+                                          (e) => Container(
+                                            margin: const EdgeInsets.only(
+                                              bottom: 1,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: e.color.withValues(
+                                                alpha: 0.15,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(3),
+                                              border: Border(
+                                                left: BorderSide(
+                                                  color: e.color,
+                                                  width: 2,
+                                                ),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              e.title,
+                                              style: AppTextStyles.bodySm
+                                                  .copyWith(
+                                                    fontSize: 9,
+                                                    color: e.color,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ),
+                                    if (dayEvents.length > 4)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 2),
+                                        child: Text(
+                                          '+${dayEvents.length - 4} more',
+                                          style: AppTextStyles.bodySm.copyWith(
+                                            fontSize: 9,
+                                            color: AppColors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   );
-                }
-                final cellDate = DateTime(
-                  focusedDate.year,
-                  focusedDate.month,
-                  dayNum,
-                );
-                final isToday = _isSameDay(cellDate, today);
-                final isSelected = _isSameDay(cellDate, selectedDate);
-                // Task bars are drawn as an overlay; cells list only events.
-                final dayEvents = eventsForDay(
-                  cellDate,
-                ).where((e) => !e.isTaskSpan).toList();
-                final hiddenSpans = hiddenByCol[dow] ?? 0;
-                final isWeekend = dow >= 5;
-
-                return Expanded(
-                  child: GestureDetector(
-                    onTap: () => onDayTap(cellDate),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 52),
-                      clipBehavior: Clip.hardEdge,
-                      decoration: BoxDecoration(
-                        color: isSelected && !isToday
-                            ? AppColors.primary.withValues(alpha: 0.06)
-                            : isWeekend
-                            ? AppColors.surface.withValues(alpha: 0.5)
-                            : Colors.transparent,
-                        border: Border(
-                          right: BorderSide(
-                            color: AppColors.outlineVariant,
-                            width: 0.5,
-                          ),
-                          bottom: BorderSide(
-                            color: AppColors.outlineVariant,
-                            width: 0.5,
-                          ),
-                          top: isSelected
-                              ? BorderSide(color: AppColors.primary, width: 2)
-                              : BorderSide.none,
+                }),
+              ),
+              // Continuous task bars (one Positioned per week segment).
+              for (final p in visible)
+                if (p.endCol >= firstCol && p.startCol <= lastCol)
+                  Positioned(
+                    top: _kSpanTop + p.lane * _kSpanLaneH,
+                    left:
+                        (p.startCol < firstCol ? firstCol : p.startCol) * cw +
+                        1,
+                    width:
+                        ((p.endCol > lastCol ? lastCol : p.endCol) -
+                                (p.startCol < firstCol
+                                    ? firstCol
+                                    : p.startCol) +
+                                1) *
+                            cw -
+                        2,
+                    height: _kSpanLaneH - 2,
+                    child: _SpanBar(
+                      event: p.item,
+                      roundLeft: !p.continuesLeft && p.startCol >= firstCol,
+                      roundRight: !p.continuesRight && p.endCol <= lastCol,
+                      onTap: onSpanTap == null
+                          ? null
+                          : () => onSpanTap!(p.item),
+                    ),
+                  ),
+              // "+N more" per day where bars did not fit (tap the day →
+              // its full list appears in the agenda below).
+              for (final entry in hiddenByCol.entries)
+                if (entry.key >= firstCol && entry.key <= lastCol)
+                  Positioned(
+                    top: _kSpanTop + fit.visibleLanes * _kSpanLaneH,
+                    left: entry.key * cw + 3,
+                    width: cw - 6,
+                    height: _kSpanLaneH - 2,
+                    child: GestureDetector(
+                      onTap: () => onDayTap(
+                        DateTime(
+                          weekStart.year,
+                          weekStart.month,
+                          weekStart.day + entry.key,
                         ),
                       ),
-                      padding: const EdgeInsets.fromLTRB(4, 4, 2, 2),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Align(
-                            alignment: Alignment.topCenter,
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: isToday
-                                    ? AppColors.goldDark
-                                    : Colors.transparent,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                '$dayNum',
-                                style: AppTextStyles.bodyMd.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: isToday || isSelected
-                                      ? FontWeight.w700
-                                      : FontWeight.w400,
-                                  color: isToday
-                                      ? AppColors.onPrimary
-                                      : isWeekend
-                                      ? AppColors.onSurfaceVariant
-                                      : AppColors.onSurface,
-                                ),
-                              ),
-                            ),
+                      child: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.outlineVariant.withValues(
+                            alpha: 0.5,
                           ),
-                          const SizedBox(height: 2),
-                          // Bounded + clipping so a full day's chips can never
-                          // overflow the fixed-height cell (RenderFlex bottom
-                          // overflow). Excess is clipped, not errored.
-                          Expanded(
-                            child: SingleChildScrollView(
-                              physics: const NeverScrollableScrollPhysics(),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                          // Room for the overlaid task-bar lanes.
-                          if (laneCount > 0)
-                            SizedBox(height: laneCount * _kSpanLaneH),
-                          if (hiddenSpans > 0)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 2),
-                              child: Text(
-                                '+$hiddenSpans more',
-                                style: AppTextStyles.bodySm.copyWith(
-                                  fontSize: 9,
-                                  color: AppColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ...dayEvents
-                              .take(4)
-                              .map(
-                                (e) => Container(
-                                  margin: const EdgeInsets.only(bottom: 1),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: e.color.withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(3),
-                                    border: Border(
-                                      left: BorderSide(
-                                        color: e.color,
-                                        width: 2,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    e.title,
-                                    style: AppTextStyles.bodySm.copyWith(
-                                      fontSize: 9,
-                                      color: e.color,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                          if (dayEvents.length > 4)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 2),
-                              child: Text(
-                                '+${dayEvents.length - 4} more',
-                                style: AppTextStyles.bodySm.copyWith(
-                                  fontSize: 9,
-                                  color: AppColors.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                                ],
-                              ),
-                            ),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '+${entry.value} more',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.bodySm.copyWith(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.onSurface,
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
-                    // Continuous task bars (one Positioned per week segment).
-                    for (final p in visible)
-                      if (p.endCol >= firstCol && p.startCol <= lastCol)
-                        Positioned(
-                          top: _kSpanTop + p.lane * _kSpanLaneH,
-                          left: (p.startCol < firstCol ? firstCol : p.startCol) * cw + 1,
-                          width: ((p.endCol > lastCol ? lastCol : p.endCol) -
-                                      (p.startCol < firstCol ? firstCol : p.startCol) +
-                                      1) *
-                                  cw -
-                              2,
-                          height: _kSpanLaneH - 2,
-                          child: _SpanBar(
-                            event: p.item,
-                            roundLeft: !p.continuesLeft && p.startCol >= firstCol,
-                            roundRight: !p.continuesRight && p.endCol <= lastCol,
-                            onTap: onSpanTap == null ? null : () => onSpanTap!(p.item),
-                          ),
-                        ),
-                  ],
-                );
-              },
-            ),
+            ],
           );
-        }),
-      ),
+        },
+      );
+      return expandAll
+          ? SizedBox(
+              height: math.max(minRow, expandedRowHeight(totalLanes)),
+              child: row,
+            )
+          : Expanded(child: row);
+    });
+
+    return Container(
+      color: AppColors.surfaceContainerLowest,
+      child: expandAll
+          ? LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: Column(
+                  children: buildRows(
+                    box.maxHeight.isFinite ? box.maxHeight / rows : 72,
+                  ),
+                ),
+              ),
+            )
+          : Column(children: buildRows(0)),
     );
+  }
+}
+
+/// How many bar lanes fit in a month-grid row (pure; unit-tested).
+class SpanLaneFit {
+  const SpanLaneFit({required this.visibleLanes, required this.hasHidden});
+
+  /// Lanes drawn as bars.
+  final int visibleLanes;
+
+  /// Some lanes did not fit → a "+N more" slot is shown under the bars.
+  final bool hasHidden;
+
+  /// Vertical slots used (bars + the "+N more" slot).
+  int get reservedLanes => visibleLanes + (hasHidden ? 1 : 0);
+
+  static SpanLaneFit compute({
+    required int totalLanes,
+    required double rowHeight,
+    required double top,
+    required double laneHeight,
+  }) {
+    if (totalLanes <= 0) {
+      return const SpanLaneFit(visibleLanes: 0, hasHidden: false);
+    }
+    final room = rowHeight.isFinite
+        ? ((rowHeight - top - 2) / laneHeight).floor()
+        : totalLanes;
+    final slots = room < 0 ? 0 : room;
+    if (totalLanes <= slots) {
+      return SpanLaneFit(visibleLanes: totalLanes, hasHidden: false);
+    }
+    // Keep one slot for "+N more" (when there is any room at all).
+    final bars = slots > 0 ? slots - 1 : 0;
+    return SpanLaneFit(visibleLanes: bars, hasHidden: true);
   }
 }
 
@@ -1390,7 +1540,9 @@ class _AgendaEventTile extends StatelessWidget {
   String _timeLabel() {
     if (event.isTaskSpan) {
       String d(DateTime x) => '${_monthShort[x.month - 1]} ${x.day}';
-      final who = event.attendeeNames.isEmpty ? '' : '${event.attendeeNames.first} · ';
+      final who = event.attendeeNames.isEmpty
+          ? ''
+          : '${event.attendeeNames.first} · ';
       return event.isOpen
           ? '$who${d(event.start)} → in progress'
           : '$who${d(event.start)} → ${d(event.end)}';
@@ -1566,7 +1718,10 @@ class _SpanWeekBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ws = DateTime(weekStart.year, weekStart.month, weekStart.day);
-    final days = List.generate(7, (i) => DateTime(ws.year, ws.month, ws.day + i));
+    final days = List.generate(
+      7,
+      (i) => DateTime(ws.year, ws.month, ws.day + i),
+    );
     final placements = SpanLanes.layout<CalEvent>(
       weekStart: ws,
       items: spans,
@@ -1595,7 +1750,9 @@ class _SpanWeekBody extends StatelessWidget {
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(
-                          color: isSel ? AppColors.primary : AppColors.outlineVariant,
+                          color: isSel
+                              ? AppColors.primary
+                              : AppColors.outlineVariant,
                           width: isSel ? 2 : 0.5,
                         ),
                       ),
@@ -1605,7 +1762,9 @@ class _SpanWeekBody extends StatelessWidget {
                         Text(
                           _dayShort[d.weekday - 1].toUpperCase(),
                           style: AppTextStyles.labelCaps.copyWith(
-                            color: isToday ? AppColors.goldDark : AppColors.onSurfaceVariant,
+                            color: isToday
+                                ? AppColors.goldDark
+                                : AppColors.onSurfaceVariant,
                             fontSize: 10,
                           ),
                         ),
@@ -1614,7 +1773,9 @@ class _SpanWeekBody extends StatelessWidget {
                           width: 28,
                           height: 28,
                           decoration: BoxDecoration(
-                            color: isToday ? AppColors.goldDark : Colors.transparent,
+                            color: isToday
+                                ? AppColors.goldDark
+                                : Colors.transparent,
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
@@ -1622,7 +1783,9 @@ class _SpanWeekBody extends StatelessWidget {
                             '${d.day}',
                             style: AppTextStyles.bodyMd.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: isToday ? AppColors.onPrimary : AppColors.onSurface,
+                              color: isToday
+                                  ? AppColors.onPrimary
+                                  : AppColors.onSurface,
                             ),
                           ),
                         ),
@@ -1665,7 +1828,9 @@ class _SpanWeekBody extends StatelessWidget {
                                   child: Container(
                                     decoration: BoxDecoration(
                                       color: i >= 5
-                                          ? AppColors.surface.withValues(alpha: 0.5)
+                                          ? AppColors.surface.withValues(
+                                              alpha: 0.5,
+                                            )
                                           : Colors.transparent,
                                       border: Border(
                                         right: BorderSide(
@@ -2648,7 +2813,11 @@ class _EventLinkRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Icon(Icons.open_in_new, size: 16, color: AppColors.onSurfaceVariant),
+            Icon(
+              Icons.open_in_new,
+              size: 16,
+              color: AppColors.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -2723,15 +2892,25 @@ class _AddEventSheetState extends State<_AddEventSheet> {
     if (picked == null) return;
     setState(() {
       if (isStart) {
-        _startTime = DateTime(picked.year, picked.month, picked.day,
-            _startTime.hour, _startTime.minute);
+        _startTime = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _startTime.hour,
+          _startTime.minute,
+        );
         // Keep end on/after start.
         if (_endTime.isBefore(_startTime)) {
           _endTime = _startTime.add(const Duration(hours: 1));
         }
       } else {
-        _endTime = DateTime(picked.year, picked.month, picked.day,
-            _endTime.hour, _endTime.minute);
+        _endTime = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _endTime.hour,
+          _endTime.minute,
+        );
       }
     });
   }
@@ -2956,8 +3135,10 @@ class _AddEventSheetState extends State<_AddEventSheet> {
                               vertical: 10,
                             ),
                           ),
-                          child: Text(_fmtDate(_startTime),
-                              style: AppTextStyles.bodyMd),
+                          child: Text(
+                            _fmtDate(_startTime),
+                            style: AppTextStyles.bodyMd,
+                          ),
                         ),
                       ),
                     ),
@@ -2968,8 +3149,10 @@ class _AddEventSheetState extends State<_AddEventSheet> {
                         child: InputDecorator(
                           decoration: InputDecoration(
                             labelText: 'End date',
-                            prefixIcon:
-                                const Icon(Icons.event_outlined, size: 18),
+                            prefixIcon: const Icon(
+                              Icons.event_outlined,
+                              size: 18,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -2978,8 +3161,10 @@ class _AddEventSheetState extends State<_AddEventSheet> {
                               vertical: 10,
                             ),
                           ),
-                          child: Text(_fmtDate(_endTime),
-                              style: AppTextStyles.bodyMd),
+                          child: Text(
+                            _fmtDate(_endTime),
+                            style: AppTextStyles.bodyMd,
+                          ),
                         ),
                       ),
                     ),
@@ -3270,14 +3455,24 @@ class _EditEventSheetState extends State<_EditEventSheet> {
     if (picked == null) return;
     setState(() {
       if (isStart) {
-        _startTime = DateTime(picked.year, picked.month, picked.day,
-            _startTime.hour, _startTime.minute);
+        _startTime = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _startTime.hour,
+          _startTime.minute,
+        );
         if (_endTime.isBefore(_startTime)) {
           _endTime = _startTime.add(const Duration(hours: 1));
         }
       } else {
-        _endTime = DateTime(picked.year, picked.month, picked.day,
-            _endTime.hour, _endTime.minute);
+        _endTime = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _endTime.hour,
+          _endTime.minute,
+        );
       }
     });
   }
@@ -3287,8 +3482,9 @@ class _EditEventSheetState extends State<_EditEventSheet> {
   /// save never overwrites existing settings from an unknown state.
   Future<void> _loadReminders() async {
     if (mounted) setState(() => _loadingReminders = true);
-    final res =
-        await ClientRepository.fetchStartReminderOffsets(widget.event.id);
+    final res = await ClientRepository.fetchStartReminderOffsets(
+      widget.event.id,
+    );
     if (!mounted) return;
     setState(() {
       _loadingReminders = false;
@@ -3624,8 +3820,10 @@ class _EditEventSheetState extends State<_EditEventSheet> {
                               vertical: 10,
                             ),
                           ),
-                          child: Text(_fmtDate(_startTime),
-                              style: AppTextStyles.bodyMd),
+                          child: Text(
+                            _fmtDate(_startTime),
+                            style: AppTextStyles.bodyMd,
+                          ),
                         ),
                       ),
                     ),
@@ -3636,8 +3834,10 @@ class _EditEventSheetState extends State<_EditEventSheet> {
                         child: InputDecorator(
                           decoration: InputDecoration(
                             labelText: 'End date',
-                            prefixIcon:
-                                const Icon(Icons.event_outlined, size: 18),
+                            prefixIcon: const Icon(
+                              Icons.event_outlined,
+                              size: 18,
+                            ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -3646,8 +3846,10 @@ class _EditEventSheetState extends State<_EditEventSheet> {
                               vertical: 10,
                             ),
                           ),
-                          child: Text(_fmtDate(_endTime),
-                              style: AppTextStyles.bodyMd),
+                          child: Text(
+                            _fmtDate(_endTime),
+                            style: AppTextStyles.bodyMd,
+                          ),
                         ),
                       ),
                     ),

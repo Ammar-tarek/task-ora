@@ -2646,9 +2646,9 @@
     "semantic_hash": ""
   },
   "lib/features/tasks/montage/montage_task_table.dart": {
-    "mtime": 1794922929.127146,
-    "seen": 1796050183.7532616,
-    "ast_hash": "ce74cb0331f9452724963eb4c8c96d33",
+    "mtime": 1796241742.0047107,
+    "seen": 1796242187.9950354,
+    "ast_hash": "dca91b7ba17c3bc614b38302b936f077",
     "semantic_hash": ""
   },
   "lib/features/tasks/montage/task_tree.dart": {
@@ -2766,9 +2766,9 @@
     "semantic_hash": ""
   },
   "PROPOSED_task_assignee_inheritance.sql": {
-    "mtime": 1796233057.12675,
-    "seen": 1796237840.2318892,
-    "ast_hash": "b5ae5699f8d14859900d4bdc36b43b3c",
+    "mtime": 1796242065.9129348,
+    "seen": 1796242187.9943697,
+    "ast_hash": "7750c558cb6172ee1d9eb929dcf3e20e",
     "semantic_hash": ""
   },
   "PROPOSED_task_work_sessions.sql": {

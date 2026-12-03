@@ -6,6 +6,9 @@
 // clickable: a web link opens in the browser; a shared-server path opens the
 // file/video in the default app immediately.
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,11 +47,29 @@ Future<void> openMontageLink(BuildContext context, String raw) async {
     }
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Cannot open link: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Cannot open link: $e')));
     }
   }
+}
+
+/// Folder / file browsing for links: desktop only. A browser cannot reveal a
+/// real folder path, and a phone's local path means nothing on other devices.
+bool get montageCanBrowseLocal =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux);
+
+/// Default label for a picked path: its last folder/file name.
+/// `\\server\share\Clients\Zainab\` → `Zainab`; `D:\Reels\R6.mp4` → `R6.mp4`.
+String montagePathLabel(String path) {
+  final parts = path
+      .split(RegExp(r'[\\/]+'))
+      .where((p) => p.trim().isNotEmpty)
+      .toList();
+  return parts.isEmpty ? path.trim() : parts.last.trim();
 }
 
 /// A link the create form will insert after the task exists.
@@ -97,6 +118,52 @@ Future<PendingMontageLink?> showAddMontageLinkDialog(
                   hintText: r'https://…  or  \\server\share\video.mp4',
                 ),
               ),
+              // Locate: pick a folder or file → its full path is inserted.
+              if (montageCanBrowseLocal)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.folder_open_outlined, size: 18),
+                        label: const Text('Choose folder'),
+                        onPressed: () async {
+                          final dir = await getDirectoryPath(
+                            confirmButtonText: 'Use this folder',
+                          );
+                          if (dir == null || dir.isEmpty) return;
+                          setLocal(() {
+                            urlCtrl.text = dir;
+                            if (labelCtrl.text.trim().isEmpty) {
+                              labelCtrl.text = montagePathLabel(dir);
+                            }
+                          });
+                        },
+                      ),
+                      OutlinedButton.icon(
+                        icon: const Icon(
+                          Icons.insert_drive_file_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Choose file'),
+                        onPressed: () async {
+                          final file = await openFile(
+                            confirmButtonText: 'Use this file',
+                          );
+                          if (file == null || file.path.isEmpty) return;
+                          setLocal(() {
+                            urlCtrl.text = file.path;
+                            if (labelCtrl.text.trim().isEmpty) {
+                              labelCtrl.text = montagePathLabel(file.path);
+                            }
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               TextField(
                 controller: labelCtrl,
                 decoration: const InputDecoration(
@@ -170,7 +237,10 @@ class _MontageLinksSectionState extends State<MontageLinksSection> {
   }
 
   Future<void> _add(String category) async {
-    final link = await showAddMontageLinkDialog(context, fixedCategory: category);
+    final link = await showAddMontageLinkDialog(
+      context,
+      fixedCategory: category,
+    );
     if (link == null) return;
     final err = await TaskRepository.addTaskLink(
       taskId: widget.taskId,
@@ -180,8 +250,9 @@ class _MontageLinksSectionState extends State<MontageLinksSection> {
       uploadedBy: widget.uploadedBy,
     );
     if (err != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not add link: $err')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not add link: $err')));
     }
     await _load();
   }
@@ -260,9 +331,12 @@ class _MontageLinksSectionState extends State<MontageLinksSection> {
             ],
           ),
           if (items.isEmpty)
-            Text('—',
-                style: AppTextStyles.bodySm
-                    .copyWith(color: AppColors.onSurfaceVariant))
+            Text(
+              '—',
+              style: AppTextStyles.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            )
           else
             for (final l in items)
               InkWell(
@@ -271,8 +345,11 @@ class _MontageLinksSectionState extends State<MontageLinksSection> {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
                     children: [
-                      Icon(Icons.open_in_new,
-                          size: 13, color: AppColors.primary),
+                      Icon(
+                        Icons.open_in_new,
+                        size: 13,
+                        color: AppColors.primary,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -290,8 +367,11 @@ class _MontageLinksSectionState extends State<MontageLinksSection> {
                       if (widget.canEdit)
                         InkWell(
                           onTap: () => _delete(l['id'] as String),
-                          child: Icon(Icons.close,
-                              size: 14, color: AppColors.onSurfaceVariant),
+                          child: Icon(
+                            Icons.close,
+                            size: 14,
+                            color: AppColors.onSurfaceVariant,
+                          ),
                         ),
                     ],
                   ),

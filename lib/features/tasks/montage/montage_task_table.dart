@@ -12,6 +12,9 @@ import 'package:flutter/material.dart';
 import '../../../core/models/task_model.dart';
 import '../../../core/theme/app_theme.dart';
 import 'task_tree.dart';
+import 'montage_task_grouping.dart';
+import '../moved_task_label.dart';
+import '../../calendar/montage_task_spans.dart' show EmployeeColors;
 
 /// Fixed column widths (logical px). Fixed (not flex) so every row lines up
 /// under the header and the whole table scrolls horizontally as one unit —
@@ -35,8 +38,33 @@ const List<_Col> _columns = [
   _Col('actions', 'Actions', 72),
 ];
 
+/// Horizontal row padding (12 left + 12 right) around the cells.
+const double _kRowPadding = 24;
+
 double get _tableWidth =>
-    _columns.fold(0.0, (sum, c) => sum + c.width) + 24; // + row padding
+    _columns.fold(0.0, (sum, c) => sum + c.width) + _kRowPadding;
+
+/// Column widths for a table [available] px wide. At or below the natural
+/// width the fixed widths are kept (the table scrolls sideways on phones).
+/// When there is MORE room (e.g. a full-screen Windows window) the extra width
+/// is shared by every column except Actions, in proportion to its natural
+/// width, so the table fills the screen instead of leaving a blank strip.
+@visibleForTesting
+Map<String, double> montageColumnWidths(double available) {
+  final natural = {for (final c in _columns) c.key: c.width};
+  if (!available.isFinite || available <= _tableWidth) return natural;
+  // Floor to whole px and keep 1 px slack so rounding can never overflow.
+  final extra = (available - _tableWidth - 1).floorToDouble();
+  if (extra <= 0) return natural;
+  final stretchable = _columns.where((c) => c.key != 'actions');
+  final base = stretchable.fold(0.0, (sum, c) => sum + c.width);
+  return {
+    for (final c in _columns)
+      c.key: c.key == 'actions'
+          ? c.width
+          : (c.width + extra * c.width / base).floorToDouble(),
+  };
+}
 
 class MontageTaskTable extends StatefulWidget {
   const MontageTaskTable({
@@ -47,7 +75,12 @@ class MontageTaskTable extends StatefulWidget {
     this.onCreateSubtask,
     this.onMove,
     this.onDelete,
+    this.movedLabelFor,
   });
+
+  /// "Moved to …" / "From …" label for tasks transferred between departments
+  /// (null = not moved). Moved main tasks get their own "Moved tasks" group.
+  final String? Function(TaskModel task)? movedLabelFor;
 
   /// The already-filtered, already-fetched task list for the Montage workspace.
   final List<TaskModel> tasks;
@@ -82,22 +115,20 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
 
   /// Collapsed status-group headers (by status key). Default: all open.
   final Set<String> _collapsedGroups = {};
+  // Current column widths (natural, or stretched to the available width).
+  Map<String, double> _widths = montageColumnWidths(0);
 
-  /// Status group order (ClickUp-style sections). Main tasks are grouped by
-  /// their own status; subtasks stay nested under their parent.
-  static const List<String> _statusOrder = [
-    'not_started',
-    'in_progress',
-    'employee_done',
-    'changes_requested',
-    'client_approved',
-    'client_rejected',
-    'completed',
-    'on_hold',
-  ];
+  /// Toolbar choices: sections (classification / employee) and their order.
+  MontageGroupBy _groupBy = MontageGroupBy.classification;
+  MontageSortBy _sortBy = MontageSortBy.manual;
+
+  /// Group key for main tasks transferred in from / out to another department.
+  static const String movedGroupKey = montageMovedGroupKey;
 
   String _statusLabel(String s) {
     switch (s) {
+      case movedGroupKey:
+        return 'Moved Tasks';
       case 'not_started':
         return 'To Do';
       case 'in_progress':
@@ -138,18 +169,18 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
       _expanded.addAll(expandable);
     }
 
-    // Group MAIN tasks (roots) by their status into ClickUp-style sections.
-    // Subtasks stay nested under their parent inside the parent's group.
-    final groups = <String, List<TaskTreeNode>>{};
-    for (final root in forest) {
-      (groups[root.task.status] ??= []).add(root);
-    }
-    final orderedKeys = <String>[
-      ..._statusOrder.where((s) => groups.containsKey(s)),
-      ...groups.keys.where(
-        (s) => !_statusOrder.contains(s),
-      ), // safety: unknowns
-    ];
+    // Split MAIN tasks into sections — by classification ("Moved Tasks" first,
+    // then one per status) or by employee — and order them inside each section.
+    // Subtasks stay nested under their parent inside the parent's section.
+    final groups = groupMontageRoots(
+      forest,
+      groupBy: _groupBy,
+      sortBy: _sortBy,
+      isMoved: MovedTaskLabel.isMoved,
+    );
+    final empColors = EmployeeColors.assign(
+      groups.map((g) => g.employeeId).whereType<String>(),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,34 +189,49 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
         if (widget.tasks.isEmpty)
           _empty()
         else
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: _tableWidth,
-              child: Column(
-                children: [
-                  _headerRow(),
-                  for (final status in orderedKeys) ...[
-                    _groupHeader(status, groups[status]!.length),
-                    if (!_collapsedGroups.contains(status))
-                      for (final node in flattenVisible(
-                        groups[status]!,
-                        _expanded,
-                      ))
-                        _dataRow(node),
-                  ],
-                ],
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              _widths = montageColumnWidths(box.maxWidth);
+              final width =
+                  _widths.values.fold(0.0, (a, b) => a + b) + _kRowPadding;
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: width,
+                  child: Column(
+                    children: [
+                      _headerRow(),
+                      for (final g in groups) ...[
+                        _groupHeader(
+                          g.key,
+                          g.employeeId != null ||
+                                  g.key == montageUnassignedGroupKey
+                              ? g.label
+                              : _statusLabel(g.key),
+                          g.employeeId != null
+                              ? empColors[g.employeeId]!
+                              : g.key == montageUnassignedGroupKey
+                              ? AppColors.outline
+                              : _statusColor(g.key),
+                          g.nodes.length,
+                        ),
+                        if (!_collapsedGroups.contains(g.key))
+                          for (final node in flattenVisible(g.nodes, _expanded))
+                            _dataRow(node),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
       ],
     );
   }
 
-  /// Collapsible status section header (e.g. "IN PROGRESS · 3").
-  Widget _groupHeader(String status, int count) {
+  /// Collapsible section header (e.g. "IN PROGRESS · 3" / "MAHMOUD · 5").
+  Widget _groupHeader(String status, String label, Color color, int count) {
     final collapsed = _collapsedGroups.contains(status);
-    final color = _statusColor(status);
     return InkWell(
       onTap: () => setState(() {
         if (collapsed) {
@@ -222,7 +268,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
             ),
             const SizedBox(width: 8),
             Text(
-              _statusLabel(status).toUpperCase(),
+              label.toUpperCase(),
               style: AppTextStyles.labelMd.copyWith(
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.4,
@@ -257,7 +303,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
     final allClosed = _expanded.isEmpty;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           if (widget.onCreateMain != null) ...[
             ElevatedButton.icon(
@@ -272,7 +321,6 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                 minimumSize: const Size(0, 32),
               ),
             ),
-            const SizedBox(width: 12),
           ],
           _modeButton(
             icon: Icons.unfold_more,
@@ -286,14 +334,31 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                       ..addAll(expandable);
                   }),
           ),
-          const SizedBox(width: 8),
           _modeButton(
             icon: Icons.unfold_less,
             label: 'Collapse all',
             active: allClosed,
             onTap: allClosed ? null : () => setState(_expanded.clear),
           ),
-          const Spacer(),
+          _choiceButton<MontageGroupBy>(
+            icon: Icons.view_agenda_outlined,
+            prefix: 'Group',
+            value: _groupBy,
+            values: MontageGroupBy.values,
+            labelOf: (v) => v.label,
+            onSelected: (v) => setState(() {
+              _groupBy = v;
+              _collapsedGroups.clear();
+            }),
+          ),
+          _choiceButton<MontageSortBy>(
+            icon: Icons.sort,
+            prefix: 'Sort',
+            value: _sortBy,
+            values: MontageSortBy.values,
+            labelOf: (v) => v.label,
+            onSelected: (v) => setState(() => _sortBy = v),
+          ),
           Text(
             '${widget.tasks.length} tasks',
             style: AppTextStyles.bodySm.copyWith(
@@ -301,6 +366,50 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Small dropdown button: "Group: Employee ▾".
+  Widget _choiceButton<T>({
+    required IconData icon,
+    required String prefix,
+    required T value,
+    required List<T> values,
+    required String Function(T) labelOf,
+    required ValueChanged<T> onSelected,
+  }) {
+    return PopupMenuButton<T>(
+      tooltip: '$prefix by',
+      initialValue: value,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final v in values)
+          CheckedPopupMenuItem<T>(
+            value: v,
+            checked: v == value,
+            child: Text(labelOf(v)),
+          ),
+      ],
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: AppColors.primary),
+            const SizedBox(width: 6),
+            Text(
+              '$prefix: ${labelOf(value)}',
+              style: AppTextStyles.bodySm.copyWith(color: AppColors.primary),
+            ),
+            Icon(Icons.arrow_drop_down, size: 18, color: AppColors.primary),
+          ],
+        ),
       ),
     );
   }
@@ -341,7 +450,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
         children: [
           for (final c in _columns)
             SizedBox(
-              width: c.width,
+              width: _widths[c.key] ?? c.width,
               child: Text(
                 c.label,
                 style: AppTextStyles.bodySm.copyWith(
@@ -426,7 +535,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
   Widget _cell(String key, Widget child, {bool fill = false}) {
     final col = _columns.firstWhere((c) => c.key == key);
     return SizedBox(
-      width: col.width,
+      width: _widths[key] ?? col.width,
       // fill = tight width so an inner Row's Flexible can shrink (title cell).
       child: fill
           ? child
@@ -537,6 +646,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                   ),
           ),
         ),
+        if (widget.movedLabelFor?.call(node.task) case final moved?) ...[
+          const SizedBox(width: 6),
+          Flexible(child: MovedTaskBadge(label: moved)),
+        ],
         // Subtask count + branch indicator beside a parent's name.
         if (node.hasChildren) ...[
           const SizedBox(width: 6),
@@ -717,6 +830,8 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
 
   Color _statusColor(String status) {
     switch (status) {
+      case movedGroupKey:
+        return AppColors.statusInProgress;
       case 'in_progress':
         return AppColors.statusInProgress;
       case 'employee_done':

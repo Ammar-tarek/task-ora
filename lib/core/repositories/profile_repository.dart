@@ -345,6 +345,37 @@ class ProfileRepository {
     }
   }
 
+  /// Register THIS device's push token for the signed-in user (one row per
+  /// device in user_push_tokens, so phone + browser both get pushes). Silent
+  /// no-op if the RPC is not deployed yet.
+  static Future<void> registerPushToken(String token, String platform) async {
+    try {
+      await _client.rpc(
+        'register_push_token',
+        params: {'p_token': token, 'p_platform': platform},
+      );
+    } catch (_) {}
+  }
+
+  /// Remove THIS device's push token (logout) — other devices keep theirs.
+  static Future<void> unregisterPushToken(String token) async {
+    try {
+      await _client.rpc('unregister_push_token', params: {'p_token': token});
+    } catch (_) {}
+  }
+
+  /// Clear the legacy single-slot profiles.fcm_token only if it still holds
+  /// THIS device's token (so logging out here never silences another device).
+  static Future<void> clearFcmTokenIfMatches(String userId, String token) async {
+    try {
+      await _client
+          .from('profiles')
+          .update({'fcm_token': null})
+          .eq('id', userId)
+          .eq('fcm_token', token);
+    } catch (_) {}
+  }
+
   static Future<void> updateFcmToken(String userId, String? token) async {
     try {
       await _client.from('profiles').update({

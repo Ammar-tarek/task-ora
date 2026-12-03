@@ -19,6 +19,7 @@ import '../../core/repositories/task_status_options_repository.dart';
 import '../../core/repositories/client_repository.dart';
 import '../../core/models/task_model.dart';
 import '../../core/models/task_work_session.dart';
+import 'work_time_panel.dart';
 import '../../core/models/profile_model.dart';
 import '../../core/utils/app_time.dart';
 import '../../core/models/task_status_option.dart';
@@ -59,6 +60,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   // Work rounds (Start work → Submit for review). null = not available
   // (task_work_sessions migration not applied) → section hidden.
   List<TaskWorkSession>? _workSessions;
+  // Moved task: display names of the sending / receiving departments.
+  String? _movedFromName;
+  String? _movedToName;
   bool _loading = true;
   bool _saving = false;
   bool _deleting = false;
@@ -246,6 +250,22 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       }
       // Work time rounds — everyone who can see the task (RLS).
       _workSessions = await TaskRepository.fetchWorkSessions(widget.taskId);
+
+      // Moved task: department names for the "Moved to / From" banner.
+      if ((task.handoffFromTeamId ?? '').isNotEmpty) {
+        try {
+          final teams = await TeamRepository.fetchAllAdmin();
+          String? nameOf(String? id) {
+            for (final t in teams) {
+              if (t.id == id) return t.name;
+            }
+            return null;
+          }
+
+          _movedFromName = nameOf(task.handoffFromTeamId);
+          _movedToName = nameOf(task.teamId);
+        } catch (_) {}
+      }
       if (!mounted) return;
 
       // Status options — admin bootstraps on first run; all roles just fetch
@@ -538,6 +558,65 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       if (mounted) setState(() => _reviewing = false);
     }
   }
+
+  /// Admin/manager (Montage): hold the task (clock stops, employee moves to
+  /// another task) or resume it (new work round starts).
+  Future<void> _setHold(bool hold) async {
+    if (hold) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.surfaceContainerLowest,
+          title: const Text('Hold this task?'),
+          content: const Text(
+            'The work clock stops and the employee sees the task as "On hold" '
+            'so they can work on another task. You can resume it any time.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Hold'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _reviewing = true);
+    try {
+      final err = await TaskRepository.setTaskHold(widget.taskId, hold: hold);
+      if (err != null) {
+        _showSnack(err, isError: true);
+        return;
+      }
+      _showSnack(hold ? 'Task on hold' : 'Task resumed');
+      widget.onUpdated?.call();
+      await _load();
+    } finally {
+      if (mounted) setState(() => _reviewing = false);
+    }
+  }
+
+  Widget _holdBanner(String text) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+    decoration: BoxDecoration(
+      color: AppColors.statusMedium.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.statusMedium.withValues(alpha: 0.4)),
+    ),
+    child: Row(
+      children: [
+        Icon(Icons.pause_circle_filled, size: 20, color: AppColors.statusMedium),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: AppTextStyles.bodySm)),
+      ],
+    ),
+  );
 
   /// Assignee pulls a submitted task back OUT of review → In Progress, so they
   /// can keep working before a manager reviews it.
@@ -1060,6 +1139,39 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       _viewerTeam != null &&
       _viewerTeam == _task!.teamId;
 
+  /// "Moved to Montage · read-only" (sender) / "From Marketing" (receiver).
+  Widget _movedBanner() {
+    final from = _movedFromName ?? 'another department';
+    final to = _movedToName ?? 'another department';
+    final text = _senderReadOnly
+        ? 'Moved to $to — read-only. You can follow its progress, details, '
+              'work time and the links $to adds.'
+        : _viewerReceivingSide
+        ? 'Moved from $from. Their manager can follow this task (read-only).'
+        : 'Moved: $from → $to';
+    const c = AppColors.statusInProgress;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            _senderReadOnly ? Icons.visibility_outlined : Icons.swap_horiz,
+            size: 18,
+            color: c,
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: AppTextStyles.bodySm)),
+        ],
+      ),
+    );
+  }
+
   /// Sending department (and any non-receiving, non-admin viewer) on a
   /// transferred task: strictly read-only.
   bool get _senderReadOnly =>
@@ -1265,6 +1377,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildHandle(),
+                  if (_taskTransferred)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      child: _movedBanner(),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     child: _buildBody(),
@@ -1274,13 +1391,15 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                       child: _montageHierarchySection(),
                     ),
-                  if (_isMontageTask)
+                  if (_isMontageTask || _senderReadOnly)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                       child: MontageLinksSection(
                         taskId: widget.taskId,
                         uploadedBy: _perms.profile.id,
-                        canEdit: _perms.profile.isClient != true,
+                        // The sending department only follows (read-only).
+                        canEdit:
+                            _perms.profile.isClient != true && !_senderReadOnly,
                       ),
                     ),
                   if (_isMontageTask && _canMontageClientApprove())
@@ -2250,194 +2369,36 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   // when the task_work_sessions table is not available.
   List<Widget> _workTimeSection() {
     final sessions = _workSessions;
-    if (sessions == null) return const [];
-    final nowUtc = DateTime.now().toUtc();
-    final rounds = TaskWorkSession.newestFirst(sessions);
-
-    if (rounds.isEmpty) {
-      return [
-        _SectionLabel('WORK TIME'),
-        const SizedBox(height: 6),
-        Text(
-          'Not started yet — the clock starts when someone presses Start work.',
-          style: AppTextStyles.bodySm.copyWith(
-            color: AppColors.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 18),
-      ];
-    }
-
-    final current = rounds.first;
-    final history = rounds.skip(1).toList();
-    final total = sessions.fold<Duration>(
-      Duration.zero,
-      (sum, r) => sum + r.durationAt(nowUtc),
-    );
-
-    String startText(TaskWorkSession r) =>
-        '${r.startIsEstimated ? '≈ ' : ''}${TaskWorkSession.formatMoment(r.startedAt)}';
-
+    if (sessions == null || _task == null) return const [];
+    // Only ADMINS may correct start/end times, and only on Montage tasks.
+    final canEdit = _isMontageTask && _perms.profile.isAdmin;
     return [
-      Row(
-        children: [
-          _SectionLabel('WORK TIME'),
-          const Spacer(),
-          if (sessions.length > 1)
-            Text(
-              'Total ${TaskWorkSession.formatDuration(total)} · ${sessions.length} rounds',
-              style: AppTextStyles.bodySm.copyWith(
-                color: AppColors.onSurfaceVariant,
-              ),
-            ),
-        ],
+      WorkTimePanel(
+        rounds: sessions,
+        status: _task!.status,
+        onEditRound: canEdit ? _editWorkRound : null,
       ),
-      const SizedBox(height: 8),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color:
-              (current.isOpen
-                      ? AppColors.statusInProgress
-                      : AppColors.statusDone)
-                  .withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                (current.isOpen
-                        ? AppColors.statusInProgress
-                        : AppColors.statusDone)
-                    .withValues(alpha: 0.35),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  sessions.length > 1 ? 'Round ${current.round}' : 'Current',
-                  style: AppTextStyles.labelMd,
-                ),
-                const Spacer(),
-                Text(
-                  current.isOpen
-                      ? 'Working · ${TaskWorkSession.formatDuration(current.durationAt(nowUtc))}'
-                      : TaskWorkSession.formatDuration(
-                          current.durationAt(nowUtc),
-                        ),
-                  style: AppTextStyles.labelMd.copyWith(
-                    color: current.isOpen
-                        ? AppColors.statusInProgress
-                        : AppColors.statusDone,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _workTimeRow(
-              Icons.play_circle_outline,
-              'Start',
-              startText(current),
-              current.startedByName,
-            ),
-            const SizedBox(height: 4),
-            _workTimeRow(
-              Icons.flag_outlined,
-              'End',
-              current.isOpen
-                  ? 'In progress'
-                  : TaskWorkSession.formatMoment(current.endedAt!),
-              current.isOpen ? null : current.endedByName,
-            ),
-            if (current.startIsEstimated)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '≈ start estimated from older task history',
-                  style: AppTextStyles.bodySm.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-      if (history.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        Text(
-          'PREVIOUS ROUNDS',
-          style: AppTextStyles.labelCaps.copyWith(fontSize: 10),
-        ),
-        const SizedBox(height: 6),
-        for (final r in history)
-          Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.outlineVariant),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 62,
-                  child: Text('Round ${r.round}', style: AppTextStyles.labelMd),
-                ),
-                Expanded(
-                  child: Text(
-                    '${startText(r)}  →  '
-                    '${r.endedAt == null ? 'open' : TaskWorkSession.formatMoment(r.endedAt!)}',
-                    style: AppTextStyles.bodySm,
-                  ),
-                ),
-                Text(
-                  TaskWorkSession.formatDuration(r.durationAt(nowUtc)),
-                  style: AppTextStyles.dataSm,
-                ),
-              ],
-            ),
-          ),
-      ],
       const SizedBox(height: 18),
     ];
   }
 
-  Widget _workTimeRow(IconData icon, String label, String value, String? by) {
-    return Row(
-      children: [
-        Icon(icon, size: 16, color: AppColors.gold),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 40,
-          child: Text(
-            label,
-            style: AppTextStyles.bodySm.copyWith(
-              color: AppColors.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: value, style: AppTextStyles.bodyMd),
-                if (by != null && by.isNotEmpty)
-                  TextSpan(
-                    text: '  · $by',
-                    style: AppTextStyles.bodySm.copyWith(
-                      color: AppColors.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
+  Future<void> _editWorkRound(TaskWorkSession round) async {
+    final result = await showEditWorkRoundDialog(context, round);
+    if (result == null || round.id == null) return;
+    final err = await TaskRepository.editWorkSession(
+      sessionId: round.id!,
+      startedAt: result.$1,
+      endedAt: result.$2,
     );
+    if (!mounted) return;
+    if (err != null) {
+      _showSnack(err, isError: true);
+      return;
+    }
+    _showSnack('Work time updated');
+    _workSessions = await TaskRepository.fetchWorkSessions(widget.taskId);
+    if (mounted) setState(() {});
+    widget.onUpdated?.call();
   }
 
   // ── Shared: edit history ─────────────────────────────────────────────────
@@ -2534,17 +2495,35 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       final a = _myAssignment;
       final pending = a?.response == 'pending';
       final s = _task?.status ?? '';
-      final canStart = s == 'not_started';
       // This employee already submitted their part — waiting on teammates.
       final mineSubmitted = a?.submittedAt != null;
+      // Montage: work is timed, so the clock must be running before a submit.
+      //  • Start Work: first start, after "changes requested" (new round), or
+      //    to resume a hold the employee set themselves.
+      //  • A hold set by an admin/manager is resumed only by them.
+      //  • Submit only while working (in_progress) — no 0-minute rounds.
+      final heldByOther =
+          _isMontageTask &&
+          TaskWorkSession.heldByOther(
+            s,
+            _workSessions ?? const [],
+            _perms.profile.id,
+          );
+      final canStart = _isMontageTask
+          ? (s == 'not_started' ||
+                s == 'changes_requested' ||
+                (s == 'on_hold' && !heldByOther))
+          : s == 'not_started';
       final canSubmit =
           !mineSubmitted &&
-          const {
-            'not_started',
-            'in_progress',
-            'changes_requested',
-            'on_hold',
-          }.contains(s);
+          (_isMontageTask
+              ? s == 'in_progress'
+              : const {
+                  'not_started',
+                  'in_progress',
+                  'changes_requested',
+                  'on_hold',
+                }.contains(s));
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
@@ -2590,6 +2569,13 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
               ),
               const SizedBox(height: 10),
             ] else ...[
+              if (heldByOther) ...[
+                _holdBanner(
+                  'On hold — your manager paused this task. Work on your '
+                  'other tasks; the clock continues when they resume it.',
+                ),
+                const SizedBox(height: 10),
+              ],
               if (canStart) ...[
                 SizedBox(
                   width: double.infinity,
@@ -2604,9 +2590,13 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                       size: 18,
                       color: Colors.white,
                     ),
-                    label: const Text(
-                      'Start Work',
-                      style: TextStyle(color: Colors.white),
+                    label: Text(
+                      s == 'changes_requested'
+                          ? 'Start Work Again'
+                          : s == 'on_hold'
+                          ? 'Resume Work'
+                          : 'Start Work',
+                      style: const TextStyle(color: Colors.white),
                     ),
                   ),
                 ),
@@ -2763,6 +2753,57 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Montage: HOLD a task (employee moves to another task, clock stops)
+          // or RESUME it (new work round starts).
+          if (_isMontageTask &&
+              _task != null &&
+              const {
+                'not_started',
+                'in_progress',
+                'changes_requested',
+              }.contains(_task!.status)) ...[
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : () => _setHold(true),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.statusMedium,
+                  side: BorderSide(color: AppColors.statusMedium),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.pause_circle_outline, size: 18),
+                label: const Text('Hold Task'),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_isMontageTask && _task?.status == 'on_hold') ...[
+            _holdBanner(
+              'On hold — the work clock is stopped. Resume to let the '
+              'employee continue (a new work round starts).',
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: busy ? null : () => _setHold(false),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.statusInProgress,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(
+                  Icons.play_circle_outline,
+                  size: 18,
+                  color: Colors.white,
+                ),
+                label: const Text(
+                  'Resume Task',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
             ),
             const SizedBox(height: 12),
           ],

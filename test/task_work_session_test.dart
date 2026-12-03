@@ -66,4 +66,88 @@ void main() {
         .toList();
     expect(TaskWorkSession.newestFirst(rounds).map((r) => r.round), [3, 2, 1]);
   });
+
+  group('hold / resume / start-again rules', () {
+    TaskWorkSession r(int n, {bool open = false, String? reason, String? by}) =>
+        TaskWorkSession(
+          round: n,
+          startedAt: DateTime.utc(2026, 12, 3, 8),
+          endedAt: open ? null : DateTime.utc(2026, 12, 3, 9),
+          endReason: reason,
+          endedById: by,
+        );
+
+    test('stateFor', () {
+      expect(
+        TaskWorkSession.stateFor('in_progress', [r(1, open: true)]),
+        WorkClockState.working,
+      );
+      expect(
+        TaskWorkSession.stateFor('on_hold', [r(1, reason: 'on_hold')]),
+        WorkClockState.onHold,
+      );
+      expect(
+        TaskWorkSession.stateFor('employee_done', [r(1, reason: 'submitted')]),
+        WorkClockState.submitted,
+      );
+      // After changes are requested the employee must start again.
+      expect(
+        TaskWorkSession.stateFor('changes_requested', [
+          r(1, reason: 'submitted'),
+        ]),
+        WorkClockState.notStarted,
+      );
+      expect(
+        TaskWorkSession.stateFor('not_started', const []),
+        WorkClockState.notStarted,
+      );
+    });
+
+    test('heldByOther: admin hold blocks the employee, own hold does not', () {
+      final adminHold = [r(1, reason: 'on_hold', by: 'admin-1')];
+      expect(
+        TaskWorkSession.heldByOther('on_hold', adminHold, 'emp-1'),
+        isTrue,
+      );
+      final selfHold = [r(1, reason: 'on_hold', by: 'emp-1')];
+      expect(
+        TaskWorkSession.heldByOther('on_hold', selfHold, 'emp-1'),
+        isFalse,
+      );
+      expect(
+        TaskWorkSession.heldByOther('in_progress', adminHold, 'emp-1'),
+        isFalse,
+      );
+      // Legacy hold with no round → employee may resume.
+      expect(
+        TaskWorkSession.heldByOther('on_hold', const [], 'emp-1'),
+        isFalse,
+      );
+    });
+
+    test('totalAt sums rounds, hold gaps excluded', () {
+      // Round 1: 8:00–9:00 (held). Round 2 resumed at 10:00, open; now 10:30.
+      final rounds = [
+        r(1, reason: 'on_hold', by: 'admin-1'),
+        TaskWorkSession(round: 2, startedAt: DateTime.utc(2026, 12, 3, 10)),
+      ];
+      expect(
+        TaskWorkSession.totalAt(rounds, DateTime.utc(2026, 12, 3, 10, 30)),
+        const Duration(hours: 1, minutes: 30),
+      );
+    });
+
+    test('formatClock', () {
+      expect(
+        TaskWorkSession.formatClock(const Duration(minutes: 4, seconds: 9)),
+        '0:04:09',
+      );
+      expect(
+        TaskWorkSession.formatClock(
+          const Duration(days: 2, hours: 3, minutes: 5),
+        ),
+        '2d 3:05:00',
+      );
+    });
+  });
 }

@@ -780,9 +780,9 @@
     "semantic_hash": "32df7582a3fb6915e8ab3f0fb23832fe"
   },
   "lib/features/tasks/task_board_screen.dart": {
-    "mtime": 1796134181.6209462,
-    "seen": 1796150051.260361,
-    "ast_hash": "055387f1817634342b8ffe6125806aff",
+    "mtime": 1796243552.0014198,
+    "seen": 1796244240.442672,
+    "ast_hash": "b54cb0c7cabb25a08706709a9dff4b2b",
     "semantic_hash": ""
   },
   "lib/features/tasks/task_detail_screen.dart": {
@@ -792,9 +792,9 @@
     "semantic_hash": "5c88a172d5e50d651e473e42286da5f1"
   },
   "lib/features/tasks/task_detail_sheet.dart": {
-    "mtime": 1796232048.4332592,
-    "seen": 1796237840.2330961,
-    "ast_hash": "d539f413cbfe3f5bb2ee0a8d62188c8c",
+    "mtime": 1796243660.2897007,
+    "seen": 1796244240.4426808,
+    "ast_hash": "5b0124ebf587ebbb2d7721493525d57b",
     "semantic_hash": ""
   },
   "lib/features/tasks/task_month_visibility.dart": {
@@ -2805,6 +2805,30 @@
     "mtime": 1796232060.8262174,
     "seen": 1796237840.233657,
     "ast_hash": "f0387556f28f10cf101d661498bdedd4",
+    "semantic_hash": ""
+  },
+  "installer/build_installer.ps1": {
+    "mtime": 1796242909.1312819,
+    "seen": 1796244240.4421034,
+    "ast_hash": "e9406b284e2ad3d3e11b48d391728445",
+    "semantic_hash": ""
+  },
+  "lib/core/widgets/keyboard_aware_sheet.dart": {
+    "mtime": 1796243523.8531835,
+    "seen": 1796244240.4424944,
+    "ast_hash": "aa875dbf24e843a3dbfff885cd931106",
+    "semantic_hash": ""
+  },
+  "test/keyboard_aware_sheet_test.dart": {
+    "mtime": 1796243662.1156325,
+    "seen": 1796244240.4429884,
+    "ast_hash": "e2abf5e2db59b035c68ce407d719e789",
+    "semantic_hash": ""
+  },
+  "installer/README.md": {
+    "mtime": 1796242926.5382373,
+    "seen": 1796244240.4434128,
+    "ast_hash": "9783c70590409d34d155311e174e2549",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -3,7 +3,9 @@
 // background message handlers, FCM token registration with Supabase profiles table,
 // and notification triggers.
 
-import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
+import 'dart:async';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, debugPrint, defaultTargetPlatform;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -28,6 +30,20 @@ class PushNotificationService {
 
   static bool _initialized = false;
   String? _currentUserId;
+  // This device's current FCM token (to unregister only this device on logout).
+  String? _currentToken;
+  StreamSubscription<String>? _refreshSub;
+
+  static String get _platform => kIsWeb ? 'web' : defaultTargetPlatform.name;
+
+  /// Store [token] for [userId]: one row per device (user_push_tokens) so
+  /// every device gets pushes, plus the legacy single-slot profiles.fcm_token
+  /// that older app versions / the previous Edge Function read.
+  Future<void> _saveToken(String userId, String token) async {
+    _currentToken = token;
+    await ProfileRepository.registerPushToken(token, _platform);
+    await ProfileRepository.updateFcmToken(userId, token);
+  }
 
   /// Web Push (VAPID) public key from Firebase → Cloud Messaging → Web config.
   /// Required by FCM to mint a token on WEB only. Safe to embed in the web
@@ -153,7 +169,7 @@ class PushNotificationService {
           vapidKey: kIsWeb ? _webVapidKey : null,
         );
         if (token != null) {
-          await ProfileRepository.updateFcmToken(_currentUserId!, token);
+          await _saveToken(_currentUserId!, token);
         }
       }
 
@@ -182,13 +198,18 @@ class PushNotificationService {
         vapidKey: kIsWeb ? _webVapidKey : null,
       );
       if (token != null) {
-        await ProfileRepository.updateFcmToken(profile.id, token);
+        await _saveToken(profile.id, token);
       }
 
-      // Listen for token refreshes
-      messaging.onTokenRefresh.listen((newToken) async {
-        if (_currentUserId != null) {
-          await ProfileRepository.updateFcmToken(_currentUserId!, newToken);
+      // Listen for token refreshes (once — start() can run on every auth
+      // change; stacking listeners re-saved the token many times).
+      _refreshSub ??= messaging.onTokenRefresh.listen((newToken) async {
+        final uid = _currentUserId;
+        if (uid == null) return;
+        final old = _currentToken;
+        await _saveToken(uid, newToken);
+        if (old != null && old != newToken) {
+          await ProfileRepository.unregisterPushToken(old);
         }
       });
     } catch (e) {
@@ -196,14 +217,17 @@ class PushNotificationService {
     }
   }
 
-  /// Clear the FCM token. Call ONLY on explicit user logout — never on app
-  /// close, backgrounding, or biometric lock.
+  /// Unregister THIS device's push token. Call ONLY on explicit user logout —
+  /// never on app close, backgrounding, or biometric lock. The user's other
+  /// devices (phone / other browsers) keep receiving pushes.
   Future<void> stop() async {
-    if (_currentUserId != null) {
-      try {
-        await ProfileRepository.updateFcmToken(_currentUserId!, null);
-      } catch (_) {}
-      _currentUserId = null;
+    final uid = _currentUserId;
+    final token = _currentToken;
+    if (uid != null && token != null) {
+      await ProfileRepository.unregisterPushToken(token);
+      await ProfileRepository.clearFcmTokenIfMatches(uid, token);
     }
+    _currentUserId = null;
+    _currentToken = null;
   }
 }

@@ -24,6 +24,7 @@ import '../../core/models/team_model.dart';
 import '../../core/models/profile_model.dart';
 import '../../core/utils/task_permissions.dart';
 import '../../core/utils/task_handoff_lock.dart';
+import 'moved_task_label.dart';
 import '../../core/utils/app_time.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/notion_table.dart';
@@ -513,6 +514,20 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
 
   // ── Row builder ───────────────────────────────────────────────────────────
 
+  /// "Moved to Montage" / "From Marketing" / "Marketing → Montage" for a
+  /// task transferred between departments (null otherwise).
+  String? _movedLabel(TaskModel t) => MovedTaskLabel.forViewer(
+    t,
+    _profile?.teamId,
+    (id) {
+      if (id == null) return 'another department';
+      for (final team in _teams) {
+        if (team.id == id) return team.name;
+      }
+      return 'another department';
+    },
+  );
+
   List<NotionRow> _buildRows() {
     final isMobile = MediaQuery.of(context).size.width < 600;
     final titleStyle = isMobile
@@ -538,6 +553,11 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            if (_movedLabel(t) != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: MovedTaskBadge(label: _movedLabel(t)!),
+              ),
             if (t.clientName != null)
               Container(
                 margin: const EdgeInsets.only(top: 2),
@@ -1921,6 +1941,7 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
         key: key,
         child: MontageTaskTable(
           tasks: _filtered,
+          movedLabelFor: _movedLabel,
           onRowTap: (id) => _showDetailSheet(context, id),
           // No onCreateMain → the table shows no duplicate "New Task" button;
           // the Board's own create (+ Task) is the single main-task creator.
@@ -2174,6 +2195,7 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
                     title: col.label,
                     color: col.color,
                     tasks: tasks,
+                    movedLabelFor: _movedLabel,
                     showCost: _perms?.canSeeCost == true,
                     showProgress: _perms?.canSeeProgress != false,
                     isSelectionMode: _isSelectionMode,
@@ -2558,11 +2580,13 @@ class _KanbanColumn extends StatelessWidget {
     this.onTaskTap,
     this.onTaskDelete,
     this.onTaskArchive,
+    this.movedLabelFor,
   });
 
   final String title;
   final Color color;
   final List<TaskModel> tasks;
+  final String? Function(TaskModel)? movedLabelFor;
   final bool showCost;
   final bool showProgress;
   final bool isSelectionMode;
@@ -2655,6 +2679,7 @@ class _KanbanColumn extends StatelessWidget {
                         ),
                         child: _KanbanCard(
                           task: task,
+                          movedLabel: movedLabelFor?.call(task),
                           showCost: showCost,
                           showProgress: showProgress,
                           isSelectionMode: isSelectionMode,
@@ -2696,9 +2721,11 @@ class _KanbanCard extends StatelessWidget {
     this.onTap,
     this.onDelete,
     this.onArchive,
+    this.movedLabel,
   });
 
   final TaskModel task;
+  final String? movedLabel;
   final bool showCost;
   final bool showProgress;
   final bool isSelectionMode;
@@ -2826,6 +2853,10 @@ class _KanbanCard extends StatelessWidget {
                   fontWeight: FontWeight.w500,
                 ),
               ),
+              if (movedLabel != null) ...[
+                const SizedBox(height: 4),
+                MovedTaskBadge(label: movedLabel!),
+              ],
               const SizedBox(height: 10),
               if (showProgress && task.completionPercentage > 0) ...[
                 ClipRRect(

@@ -219,11 +219,18 @@ class _BottomNavShellState extends State<BottomNavShell> {
           if (showHeader)
             const SafeArea(bottom: false, child: WorkspaceHeaderBar()),
           Expanded(
+            // The Builder's context is INSIDE this Scaffold's body, where the
+            // Scaffold has already shrunk the body for the on-screen keyboard
+            // and removed the keyboard inset. Using the outer `context` here
+            // put the keyboard inset back, so every sheet opened in a tab
+            // subtracted the keyboard twice → empty grey sheet (admins).
             child: showHeader
-                ? MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    child: widget.shell,
+                ? Builder(
+                    builder: (bodyContext) => MediaQuery.removePadding(
+                      context: bodyContext,
+                      removeTop: true,
+                      child: widget.shell,
+                    ),
                   )
                 : widget.shell,
           ),

@@ -16,15 +16,21 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
-// Background message handler
+// Background message handler.
+// Messages that carry a `notification` block (everything the
+// send-fcm-notification Edge Function sends) are ALREADY displayed by the
+// Firebase SDK, with the icon/badge/link from the server's `webpush` settings.
+// Showing them again here produced duplicate notifications (one with a generic
+// icon). So only data-only messages are displayed manually.
 messaging.onBackgroundMessage((payload) => {
-  console.log('[firebase-messaging-sw.js] Received background message: ', payload);
-  
-  const title = payload.notification?.title || payload.data?.title || 'CashBack Notification';
+  if (payload.notification) return;
+
+  const title = payload.data?.title || 'TaskOra';
   const options = {
-    body: payload.notification?.body || payload.data?.body || '',
+    body: payload.data?.body || '',
     icon: '/icons/Icon-192.png',
     badge: '/favicon.png',
+    tag: payload.data?.id || undefined,
     data: payload.data || {}
   };
 

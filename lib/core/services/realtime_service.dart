@@ -14,6 +14,10 @@ class RealtimeService {
   static const _tables = [
     'tasks',
     'task_assignees',
+    // Work rounds (Montage calendar bars / WORK TIME). Delivers events only
+    // once the table is in the supabase_realtime publication; same-device
+    // edits are signalled via [notifyLocal] regardless.
+    'task_work_sessions',
     'attendance',
     'expenses',
     'penalties',
@@ -59,6 +63,11 @@ class RealtimeService {
       }
     });
   }
+
+  /// Signal a change THIS device just made to [table] (e.g. an admin editing a
+  /// work round), so open screens refresh immediately even when the table is
+  /// not in the realtime publication. Same debounce as server events.
+  void notifyLocal(String table) => _fire(table);
 
   /// Subscribe [onChange] to changes on any of [tables].
   void listen(List<String> tables, void Function() onChange) {

@@ -15,6 +15,7 @@
 import 'dart:ui' show Color;
 
 import '../../core/models/task_model.dart';
+import '../../core/models/task_work_session.dart';
 import '../../core/utils/app_time.dart';
 
 /// Task statuses where the work has been handed in (review / done), so an
@@ -46,6 +47,12 @@ class MontageTaskSpan {
   /// True while the work is still open (bar runs to today).
   final bool isOpen;
 
+  /// Work round this bar shows (null = legacy single bar without rounds).
+  final int? round;
+
+  /// The round ended because the task was put on hold.
+  final bool endedOnHold;
+
   const MontageTaskSpan({
     required this.taskId,
     required this.title,
@@ -55,10 +62,13 @@ class MontageTaskSpan {
     required this.startDay,
     required this.endDay,
     required this.isOpen,
+    this.round,
+    this.endedOnHold = false,
   });
 
-  /// Stable id for one (task, employee) bar.
-  String get id => '$taskId:$employeeId';
+  /// Stable id for one (task, employee, round) bar.
+  String get id =>
+      round == null ? '$taskId:$employeeId' : '$taskId:$employeeId:$round';
 
   bool coversDay(DateTime day) {
     final d = _dateOnly(day);
@@ -137,6 +147,70 @@ class MontageTaskSpan {
     });
     return out;
   }
+}
+
+/// Bars from the task's WORK ROUNDS (task_work_sessions): one bar per round per
+/// active assignee, so a hold shows as a gap — e.g. day 1–2 worked, held on
+/// day 3, resumed day 4 → two bars (day 1–3 and day 4 → today). Tasks with no
+/// rounds in [roundsByTask] fall back to the single-bar [MontageTaskSpan
+/// .fromTasks] rule.
+List<MontageTaskSpan> montageSpansFromRounds(
+  List<TaskModel> tasks,
+  Map<String, List<TaskWorkSession>> roundsByTask, {
+  DateTime? now,
+}) {
+  final today = _dateOnly(now ?? AppTime.now());
+  final out = <MontageTaskSpan>[];
+  final legacy = <TaskModel>[];
+  for (final t in tasks) {
+    if (t.isArchived) continue;
+    final rounds = roundsByTask[t.id];
+    if (rounds == null || rounds.isEmpty) {
+      legacy.add(t);
+      continue;
+    }
+    for (final a in t.assignees) {
+      if (a.response == 'rejected' || a.response == 'pending') continue;
+      if (a.profileId.isEmpty) continue;
+      final assigned = _cairoDate(a.assignedAt);
+      for (final r in rounds) {
+        final roundStart = _dateOnly(AppTime.cairo(r.startedAt));
+        final roundEnd = r.endedAt == null
+            ? today
+            : _dateOnly(AppTime.cairo(r.endedAt!));
+        // An employee added later only gets bars from the day they joined —
+        // EXCEPT when an admin corrected this round: the admin's start/end are
+        // authoritative (e.g. task assigned on Dec 3, work really began Dec 1).
+        final clip = r.editedAt == null ? assigned : null;
+        if (clip != null && clip.isAfter(roundEnd)) continue;
+        var start = (clip != null && clip.isAfter(roundStart))
+            ? clip
+            : roundStart;
+        var end = roundEnd;
+        if (end.isBefore(start)) end = start;
+        out.add(
+          MontageTaskSpan(
+            taskId: t.id,
+            title: t.title,
+            status: t.status,
+            employeeId: a.profileId,
+            employeeName: a.fullName,
+            startDay: start,
+            endDay: end,
+            isOpen: r.isOpen,
+            round: r.round,
+            endedOnHold: r.endedOnHold,
+          ),
+        );
+      }
+    }
+  }
+  out.addAll(MontageTaskSpan.fromTasks(legacy, now: now));
+  out.sort((a, b) {
+    final c = a.startDay.compareTo(b.startDay);
+    return c != 0 ? c : a.title.compareTo(b.title);
+  });
+  return out;
 }
 
 /// A distinct colour per employee, the same everywhere it is used.

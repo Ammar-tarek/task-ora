@@ -1,7 +1,7 @@
 # Graph Report - task-ora  (2026-12-02)
 
 ## Corpus Check
-- 398 files · ~259,194 words
+- 398 files · ~259,433 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 67 file(s) not represented in the graph (top: (none) 11, .xml 10, .plist 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d6f450fd`
+- Built from commit: `078070b8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1049,7 +1049,7 @@ Cohesion: 0.33
 Nodes (5): DepartmentGate, DepartmentResolution, isFailed, isPending, isRequired
 
 ## Knowledge Gaps
-- **2828 isolated node(s):** `TaskWorkSession`, `round`, `startedAt`, `endedAt`, `startedByName` (+2823 more)
+- **2828 isolated node(s):** `_Col`, `key`, `label`, `width`, `_columns` (+2823 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3514 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **106 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1057,16 +1057,16 @@ Nodes (5): DepartmentGate, DepartmentResolution, isFailed, isPending, isRequired
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `AuthNotifier` connect `AuthNotifier` to `Calendar & Attendees`, `Task Board & Filters`, `Task Detail & Assignment`, `Clients Directory`, `User Management`, `Create User Flow`, `_EditEmployeeSheetState`, `_UserCardState`, `Super Admin Report PDF`, `Dashboard`, `notifications_screen.dart`, `Penalties Management`, `_TaskBoardScreenState`, `Router & Routes`, `Department Revenue Sheet`, `Workspace Scope`, `_ClientsScreenState`, `WorkspaceScopeNotifier`, `Auth Session Notifier`, `advanced_analytics_screen.dart`, `_TaskDetailSheetState`, `task table screen`, `main`, `login screen`, `settings screen`, `roles editor screen`, `user privileges screen`, `archive completed tasks dialog`, `team screen`, `team management screen`, `State`, `package:provider/provider.dart`, `team privileges notifier`, `attendance_admin_screen.dart`, `signup screen`, `_CreateTaskSheetState`, `archived_tasks_screen.dart`, `core/auth/auth_notifier.dart`, `sales_sheet_screen.dart`, `forgot_password_screen.dart`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
-- **What connects `TaskWorkSession`, `round`, `startedAt` to the rest of the system?**
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
+- **What connects `_Col`, `key`, `label` to the rest of the system?**
   _2828 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Calendar & Attendees` be split into smaller, more focused modules?**
   _Cohesion score 0.012578616352201259 - nodes in this community are weakly interconnected._
-- **Why does `RegisterPlugins()` connect `my_application.cc` to `Win32Window`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `WorkspaceScopeNotifier` connect `WorkspaceScopeNotifier` to `Calendar & Attendees`, `build`, `Task Board & Filters`, `Task Detail & Assignment`, `Clients Directory`, `Dashboard`, `_TaskBoardScreenState`, `Department Revenue Sheet`, `Workspace Scope`, `_ClientsScreenState`, `_TaskDetailSheetState`, `task table screen`, `settings screen`, `team screen`, `State`, `package:provider/provider.dart`, `attendance_admin_screen.dart`, `department workspace screen`, `_CreateTaskSheetState`, `List`, `monthly_revenue_screen.dart`?**
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `Super Admin Reports` be split into smaller, more focused modules?**
   _Cohesion score 0.015625 - nodes in this community are weakly interconnected._
-- **Why does `Win32Window` connect `Win32Window` to `flutter_window.cpp`, `flutter_window.h`, `win32_window.cpp`, `FlutterWindow`, `Point`, `.MessageHandler`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `ProfileModel` connect `task permissions` to `Auth Session Notifier`, `Calendar & Attendees`, `Task Board & Filters`, `User Management`, `roles editor screen`, `user privileges screen`, `Create User Flow`, `Dashboard`, `profile model`, `Workspace Scope`, `Team Members`, `notification trigger service`?**
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `Task Board & Filters` be split into smaller, more focused modules?**
   _Cohesion score 0.015873015873015872 - nodes in this community are weakly interconnected._

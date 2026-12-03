@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_ora/core/models/task_model.dart';
+import 'package:task_ora/core/models/task_work_session.dart';
 import 'package:task_ora/features/calendar/montage_task_spans.dart';
 
 TaskAssignee _a(
@@ -206,5 +207,112 @@ void main() {
     test('bars outside the week are ignored', () {
       expect(lay([(DateTime(2026, 11, 1), DateTime(2026, 11, 22))]), isEmpty);
     });
+  });
+
+  group('montageSpansFromRounds (hold = gap, resume = new bar)', () {
+    // Times at 08:00 UTC = 10:00 Cairo, so the Cairo day equals the UTC day.
+    DateTime d(int day, [int h = 8]) => DateTime.utc(2026, 12, day, h);
+
+    test('worked day 1-2, held day 3, resumed day 4 → two bars', () {
+      final task = _t(
+        'reel',
+        status: 'in_progress',
+        started: '2026-12-01T08:00:00Z',
+        assignees: [_a('e1', assigned: '2026-12-01T07:00:00Z')],
+      );
+      final rounds = {
+        'reel': [
+          TaskWorkSession(
+            round: 1,
+            startedAt: d(1),
+            endedAt: d(3),
+            endReason: 'on_hold',
+          ),
+          TaskWorkSession(round: 2, startedAt: d(4)),
+        ],
+      };
+      final spans = montageSpansFromRounds(
+        [task],
+        rounds,
+        now: DateTime(2026, 12, 6, 12),
+      );
+      expect(spans.length, 2);
+      final first = spans.firstWhere((s) => s.round == 1);
+      final second = spans.firstWhere((s) => s.round == 2);
+      expect(first.startDay, DateTime(2026, 12, 1));
+      expect(first.endDay, DateTime(2026, 12, 3));
+      expect(first.isOpen, isFalse);
+      expect(first.endedOnHold, isTrue);
+      expect(second.startDay, DateTime(2026, 12, 4));
+      expect(second.endDay, DateTime(2026, 12, 6)); // running → today
+      expect(second.isOpen, isTrue);
+      expect(first.id, isNot(second.id)); // distinct calendar items
+    });
+
+    test('tasks without rounds fall back to the single-bar rule', () {
+      final task = _t(
+        'old',
+        status: 'in_progress',
+        started: '2026-12-02T08:00:00Z',
+        assignees: [_a('e1')],
+      );
+      final spans = montageSpansFromRounds(
+        [task],
+        const {},
+        now: DateTime(2026, 12, 4, 12),
+      );
+      expect(spans.single.round, isNull);
+      expect(spans.single.startDay, DateTime(2026, 12, 2));
+    });
+
+    test('employee added later gets no bar for rounds before they joined', () {
+      final task = _t(
+        'reel',
+        status: 'in_progress',
+        started: '2026-12-01T08:00:00Z',
+        assignees: [_a('late', assigned: '2026-12-05T08:00:00Z')],
+      );
+      final rounds = {
+        'reel': [
+          TaskWorkSession(round: 1, startedAt: d(1), endedAt: d(2)),
+          TaskWorkSession(round: 2, startedAt: d(4)),
+        ],
+      };
+      final spans = montageSpansFromRounds(
+        [task],
+        rounds,
+        now: DateTime(2026, 12, 6, 12),
+      );
+      expect(spans.map((s) => s.round), [2]);
+      expect(spans.single.startDay, DateTime(2026, 12, 5));
+    });
+  });
+
+  test('admin-corrected start is not cut back to the assignment date', () {
+    // Real case "test": created + assigned Dec 3, admin moved start to Dec 1.
+    final task = _t(
+      'test',
+      status: 'on_hold',
+      started: '2026-12-03T13:38:00Z',
+      assignees: [_a('nadia', assigned: '2026-12-03T13:37:00Z')],
+    );
+    final rounds = {
+      'test': [
+        TaskWorkSession(
+          round: 1,
+          startedAt: DateTime.utc(2026, 12, 1, 13, 38),
+          endedAt: DateTime.utc(2026, 12, 3, 13, 40),
+          endReason: 'on_hold',
+          editedAt: DateTime.utc(2026, 12, 3, 13, 40),
+        ),
+      ],
+    };
+    final span = montageSpansFromRounds(
+      [task],
+      rounds,
+      now: DateTime(2026, 12, 3, 18),
+    ).single;
+    expect(span.startDay, DateTime(2026, 12, 1));
+    expect(span.endDay, DateTime(2026, 12, 3));
   });
 }

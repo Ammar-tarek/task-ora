@@ -9,6 +9,7 @@ import '../models/task_work_session.dart';
 import '../utils/assignee_diff.dart';
 import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
+import '../services/realtime_service.dart';
 import 'notification_repository.dart';
 import 'team_repository.dart';
 
@@ -680,8 +681,10 @@ class TaskRepository {
     try {
       final data = await _client
           .from('task_work_sessions')
+          // `*` so newer optional columns (edited_at…) are read when present
+          // and never break the query before their migration is applied.
           .select(
-            'round, started_at, ended_at, end_reason, start_is_estimated, '
+            '*, '
             'starter:profiles!task_work_sessions_started_by_fkey(full_name), '
             'ender:profiles!task_work_sessions_ended_by_fkey(full_name)',
           )
@@ -693,6 +696,66 @@ class TaskRepository {
     } catch (e) {
       debugPrint('fetchWorkSessions: $e');
       return null;
+    }
+  }
+
+  /// Work rounds of many tasks at once (Montage calendar bars), keyed by task
+  /// id, oldest round first. Null when the table is not available.
+  static Future<Map<String, List<TaskWorkSession>>?> fetchWorkSessionsForTasks(
+    List<String> taskIds,
+  ) async {
+    final out = <String, List<TaskWorkSession>>{};
+    if (taskIds.isEmpty) return out;
+    try {
+      // Chunked so the id list never makes the URL too long.
+      for (var i = 0; i < taskIds.length; i += 150) {
+        final chunk = taskIds.sublist(i, (i + 150).clamp(0, taskIds.length));
+        final data = await _client
+            .from('task_work_sessions')
+            .select('*')
+            .inFilter('task_id', chunk)
+            .order('round', ascending: true);
+        for (final m in data as List) {
+          final r = TaskWorkSession.fromMap(m as Map<String, dynamic>);
+          if (r.taskId != null) (out[r.taskId!] ??= []).add(r);
+        }
+      }
+      return out;
+    } catch (e) {
+      debugPrint('fetchWorkSessionsForTasks: $e');
+      return null;
+    }
+  }
+
+  /// ADMIN only (enforced by the edit_work_session RPC): correct a work
+  /// round's start / end. [endedAt] must be null for a still-running round.
+  /// Returns null on success, else the server's message.
+  static Future<String?> editWorkSession({
+    required String sessionId,
+    required DateTime startedAt,
+    DateTime? endedAt,
+  }) async {
+    try {
+      await _client.rpc(
+        'edit_work_session',
+        params: {
+          'p_id': sessionId,
+          'p_started_at': startedAt.toUtc().toIso8601String(),
+          'p_ended_at': endedAt?.toUtc().toIso8601String(),
+        },
+      );
+      // Open calendars (e.g. the Montage tab kept alive in the background)
+      // redraw their bars right away.
+      RealtimeService.instance.notifyLocal('task_work_sessions');
+      return null;
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.message.contains('edit_work_session')) {
+        return 'Editing work times is not enabled yet '
+            '(PROPOSED_work_sessions_admin_edit.sql not applied).';
+      }
+      return e.message;
+    } catch (e) {
+      return e.toString();
     }
   }
 
@@ -1098,6 +1161,24 @@ class TaskRepository {
       await _client
           .from('tasks')
           .update({'status': 'in_progress'})
+          .eq('id', taskId);
+      return null;
+    } on PostgrestException catch (e) {
+      return e.message;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  /// Admin / manager (Montage): put a task ON HOLD so the employee works on
+  /// another task ([hold] true), or RESUME it ([hold] false → in_progress).
+  /// The DB trigger stops the work clock on hold and starts a new work round
+  /// on resume. The status guard limits managers to their own department.
+  static Future<String?> setTaskHold(String taskId, {required bool hold}) async {
+    try {
+      await _client
+          .from('tasks')
+          .update({'status': hold ? 'on_hold' : 'in_progress'})
           .eq('id', taskId);
       return null;
     } on PostgrestException catch (e) {

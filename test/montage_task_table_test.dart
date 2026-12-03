@@ -97,8 +97,9 @@ void main() {
     expect(find.text('Script'), findsNothing); // 'Pre' still collapsed
   });
 
-  testWidgets('nested individual expansion works at multiple levels',
-      (tester) async {
+  testWidgets('nested individual expansion works at multiple levels', (
+    tester,
+  ) async {
     await _pump(tester, sample);
     await tester.tap(find.text('Collapse all')); // start from collapsed
     await tester.pumpAndSettle();
@@ -110,8 +111,9 @@ void main() {
     expect(find.text('Script'), findsOneWidget);
   });
 
-  testWidgets('status group header shows and collapses its tasks',
-      (tester) async {
+  testWidgets('status group header shows and collapses its tasks', (
+    tester,
+  ) async {
     await _pump(tester, sample); // all sample tasks are status not_started
     expect(find.text('TO DO'), findsOneWidget); // section header
     expect(find.text('Root'), findsOneWidget);
@@ -128,5 +130,85 @@ void main() {
   testWidgets('empty list shows empty state', (tester) async {
     await _pump(tester, const []);
     expect(find.text('No tasks yet'), findsOneWidget);
+  });
+
+  group('montageColumnWidths (fill wide screens)', () {
+    double total(Map<String, double> w) =>
+        w.values.fold(0.0, (a, b) => a + b) + 24;
+
+    test('narrow screen keeps natural widths (table scrolls sideways)', () {
+      final w = montageColumnWidths(400);
+      expect(w['title'], 300);
+      expect(w['actions'], 72);
+    });
+
+    test('wide screen stretches columns to fill the width, no blank strip', () {
+      const screen = 1900.0;
+      final w = montageColumnWidths(screen);
+      expect(total(w), lessThanOrEqualTo(screen));
+      expect(screen - total(w), lessThan(12)); // fills (only rounding slack)
+      expect(w['title']!, greaterThan(300));
+      expect(w['actions'], 72); // actions stays compact
+    });
+
+    testWidgets('table fills a wide window', (tester) async {
+      tester.view.physicalSize = const Size(1900, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MontageTaskTable(
+                tasks: [
+                  t('a'),
+                  t('b', parent: 'a'),
+                ],
+                onRowTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final header = tester.getRect(find.text('Actions'));
+      // Actions column sits at the far right, not ~1290 px in.
+      expect(header.left, greaterThan(1700));
+    });
+  });
+
+  testWidgets('moved tasks get their own "Moved Tasks" group + badge', (
+    tester,
+  ) async {
+    final moved = TaskModel(
+      id: 'm1',
+      title: 'From marketing reel',
+      createdBy: 'u1',
+      status: 'in_progress',
+      priority: 'medium',
+      completionPercentage: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      teamId: 'montage',
+      handoffFromTeamId: 'marketing',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MontageTaskTable(
+              tasks: [moved, t('local')],
+              onRowTap: (_) {},
+              movedLabelFor: (task) =>
+                  task.handoffFromTeamId != null ? 'From Marketing' : null,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('MOVED TASKS'), findsOneWidget);
+    expect(find.text('From Marketing'), findsOneWidget);
+    // The local task stays in its status group.
+    expect(find.text('TO DO'), findsOneWidget);
   });
 }
