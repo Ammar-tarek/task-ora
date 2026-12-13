@@ -1,17 +1,17 @@
-# Graph Report - task-ora  (2026-12-03)
+# Graph Report - task-ora  (2026-12-13)
 
 ## Corpus Check
-- 417 files · ~271,364 words
+- 422 files · ~275,151 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 71 file(s) not represented in the graph (top: (none) 11, .xml 10, .plist 8)
 
 ## Summary
-- 4870 nodes · 6536 edges · 297 communities (189 shown, 108 thin omitted)
+- 4916 nodes · 6596 edges · 302 communities (194 shown, 108 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 32 edges (avg confidence: 0.83)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `eb655677`
+- Built from commit: `1e4b0dc5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -57,7 +57,7 @@
 - login screen
 - settings screen
 - roles editor screen
-- public.tasks
+- public.task_assignees
 - user privileges screen
 - biometric service
 - mock data
@@ -79,14 +79,14 @@
 - AuthNotifier
 - signup_screen.dart
 - wifi_attendance_service.dart
-- department_gate.dart
+- ../models/profile_model.dart
 - task permissions
 - push notification service
 - department workspace screen
 - app settings repository
 - team repository
 - work_time_panel.dart
-- PROPOSED_isolation_migration.sql
+- ROLLBACK_isolation_snapshot.sql
 - client model
 - package:flutter_test/flutter_test.dart
 - index
@@ -112,7 +112,7 @@
 - team model
 - List
 - static const
-- public.notifications
+- fcm_push_trigger.sql
 - monthly_revenue_screen.dart
 - super admin pdf exporter
 - flutter launcher icons
@@ -144,7 +144,7 @@
 - dev dependencies
 - compilerOptions
 - TaskOra Windows installer
-- Route /notifications
+- build
 - package.json
 - with
 - Task Handoff — Direct Transfer (Option A): Security Review & Test Matrix
@@ -157,7 +157,7 @@
 - with
 - apk_download_banner.dart
 - AppScrollBehavior
-- task_handoff_lock_test.dart
+- public.tasks
 - _gate_sql_guards.mjs
 - GATES — Production department: Calendar-only workspace
 - sales_sheet_entry.dart
@@ -179,8 +179,8 @@
 - manifest.json
 - State
 - Section Definitions
-- package:provider/provider.dart
-- team_privileges_model.dart
+- bottom_nav_shell.dart
+- ../../core/theme/app_theme.dart
 - montage_links.dart
 - task_handoff_lock.dart
 - ../../core/models/client_model.dart
@@ -194,7 +194,7 @@
 - AppDelegate
 - GATES — Task Handoff: Direct Transfer (Option A)
 - client_search_test.dart
-- _CreateTaskSheetState
+- package:go_router/go_router.dart
 - RegisterGeneratedPlugins
 - MainActivity.kt
 - RunnerTests
@@ -232,8 +232,8 @@
 - security-rls-performance.md
 - _template.md
 - README.md
-- bool get
-- TeamPrivilegesNotifier
+- department_switcher.dart
+- analytics_repository.dart
 - firebase-messaging-sw.js
 - sales_sheet_repository.dart
 - montage_task_tree_test.dart
@@ -248,52 +248,56 @@
 - PROPOSED_montage_calendar_task_spans.sql
 - windows
 - moved_task_label_test.dart
-- public.notify_task_status
-- tavatar_test.dart
+- windows/flutter/generated_plugin_registrant.cc
+- ../constants/departments.dart
 - _EditEmployeeSheetState
 - _UserCardState
-- ../../core/models/profile_model.dart
+- n8n_service.dart
 - Point
 - return
-- _TaskBoardScreenState
 - client_history_test.dart
 - wifi_attendance_test.dart
 - PROPOSED_user_push_tokens.sql
-- Route /login
+- task_status_option.dart
 - _GuidePainter
-- _ClientsScreenState
-- _CreateClientSheet
-- _EditClientSheet
+- widget_test.dart
+- List
+- flutter_window.cpp
 - _CreateTaskDialog
-- MontageTaskTable
+- montage_monthly_progress_test.dart
 - build
 - span_lane_fit_test.dart
-- montageColumnWidths
-- _CreateUserScreenState
+- @visibleForTesting
+- _MyApplication
+- task_month_visibility_test.dart
+- static const String
+- my_application.h
+- build
+- my_application_local_command_line
 
 ## God Nodes (most connected - your core abstractions)
 1. `AuthNotifier` - 133 edges
 2. `public.profiles` - 76 edges
 3. `WorkspaceScopeNotifier` - 62 edges
-4. `public.tasks` - 40 edges
+4. `public.tasks` - 42 edges
 5. `dependencies` - 30 edges
 6. `LocaleController` - 23 edges
 7. `Win32Window` - 21 edges
-8. `public.task_assignees` - 18 edges
+8. `public.task_assignees` - 20 edges
 9. `public.events` - 17 edges
 10. `public.crm_entries` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `public.event_recipient_ids()` --reads_from--> `public.profiles`  [EXTRACTED]
   supabase/migrations/20261026_event_end_time_reminders_v2.sql → SupaBase.sql
-- `public.send_event_reminders()` --reads_from--> `public.events`  [EXTRACTED]
+- `public.notify_event_created()` --reads_from--> `public.notifications`  [EXTRACTED]
   supabase/migrations/20261026_event_end_time_reminders_v2.sql → SupaBase.sql
+- `on_notification_created_send_fcm` --triggers--> `public.notifications`  [EXTRACTED]
+  supabase/migrations/fcm_push_trigger.sql → SupaBase.sql
 - `task_ora desktop binary (BINARY_NAME)` --conceptually_related_to--> `TaskOra (CashBack Operations Dashboard)`  [INFERRED]
   windows/CMakeLists.txt → README.md
 - `public.mark_daily_absentees()` --reads_from--> `public.profiles`  [EXTRACTED]
   supabase/migrations/20260909_attendance_late_and_absent_defaults.sql → SupaBase.sql
-- `public.send_manual_attendance_reminders()` --reads_from--> `public.profiles`  [EXTRACTED]
-  supabase/migrations/20260909_attendance_manual_reminder.sql → SupaBase.sql
 
 ## Import Cycles
 - None detected.
@@ -303,11 +307,11 @@
 - **Service-role key removal & replacement flow** — isolation_final_report_service_role_key, blockers_service_role_removal_admin_user_ops, blockers_service_role_removal_admin_reset_app, backend_security_plan_key_rotation, department_isolation_audit_b2_service_role_reads [EXTRACTED 0.90]
 - **DB-level department isolation enforcement** — department_isolation_audit_rls, department_migration_assessment_security_definer_helpers, department_migration_assessment_guard_trigger, department_migration_assessment_teams_as_departments, department_isolation_audit_workspace_scope_notifier [INFERRED 0.80]
 
-## Communities (297 total, 108 thin omitted)
+## Communities (302 total, 108 thin omitted)
 
 ### Community 0 - "Calendar & Attendees"
 Cohesion: 0.01
-Nodes (160): _addRoom, assigneeInitials, attendeeIds, attendeeNames, build, _buildBody, _buildEmployeeFilter, _buildFab (+152 more)
+Nodes (161): _addRoom, assigneeInitials, attendeeIds, attendeeNames, build, _buildBody, _buildEmployeeFilter, _buildFab (+153 more)
 
 ### Community 1 - "Super Admin Reports"
 Cohesion: 0.02
@@ -315,11 +319,11 @@ Nodes (126): absentCount, add, amount, assignedTasks, assignees, attachmentUrl, 
 
 ### Community 2 - "Task Board & Filters"
 Cohesion: 0.02
-Nodes (121): active, activeColor, _activeMonth, _addMonths, _allEmployees, _archiveSelectedTasks, _archiveTaskRow, _assigneeId (+113 more)
+Nodes (122): active, activeColor, _activeMonth, _addMonths, _allEmployees, _archiveSelectedTasks, _archiveTaskRow, _assigneeId (+114 more)
 
 ### Community 3 - "Task Detail & Assignment"
 Cohesion: 0.02
-Nodes (111): _acceptAssignment, _allEmployees, _approve, _approving, _archiving, _assignmentBanner, _assignmentOnly, _banner (+103 more)
+Nodes (117): _acceptAssignment, _allEmployees, _approve, _approving, _archiving, _assignmentBanner, _assignmentOnly, _banner (+109 more)
 
 ### Community 4 - "Theme & Design System"
 Cohesion: 0.03
@@ -331,7 +335,7 @@ Nodes (57): amount, amountPaid, cancelEntry, _client, clientId, clientName, corr
 
 ### Community 6 - "Clients Directory"
 Cohesion: 0.03
-Nodes (60): _addressCtrl, build, _buildClientList, _buildSearchField, canCreate, client, _ClientCard, _clients (+52 more)
+Nodes (58): _addressCtrl, build, _buildClientList, _buildSearchField, canCreate, client, _clients, _companyCtrl (+50 more)
 
 ### Community 7 - "User Management"
 Cohesion: 0.03
@@ -351,11 +355,11 @@ Nodes (63): addComment, addTaskLink, archiveCompletedTasks, archiveMultipleTasks
 
 ### Community 11 - "Create User Flow"
 Cohesion: 0.04
-Nodes (46): _Banner, build, _buildEmptyEmployees, _buildHeaderCard, _buildNewAccountForm, _buildPromoteTab, _buildTabSelector, color (+38 more)
+Nodes (48): _Banner, build, _buildEmptyEmployees, _buildHeaderCard, _buildNewAccountForm, _buildPromoteTab, _buildTabSelector, color (+40 more)
 
 ### Community 12 - "montage_task_spans.dart"
-Cohesion: 0.05
-Nodes (36): assign, _cairoDate, continuesLeft, continuesRight, coversDay, _dateOnly, EmployeeColors, employeeId (+28 more)
+Cohesion: 0.04
+Nodes (43): assign, _cairoDate, continuesLeft, continuesRight, coversDay, _dateOnly, due, EmployeeColors (+35 more)
 
 ### Community 13 - "Company Cash Ledger"
 Cohesion: 0.04
@@ -366,8 +370,8 @@ Cohesion: 0.05
 Nodes (39): SuperAdminReportData, _applyFilter, build, _buildAttendancePerEmployeeTab, _buildClientDossiersTab, _buildCommentsTab, _buildFilterBar, _buildFinanceTab (+31 more)
 
 ### Community 15 - "Client Finance"
-Cohesion: 0.05
-Nodes (42): CrmEntry, asClient, build, canManage, _Chip, _client, clientId, color (+34 more)
+Cohesion: 0.04
+Nodes (45): CrmEntry, asClient, build, canManage, _Chip, _client, clientId, color (+37 more)
 
 ### Community 16 - "Client Repository & Reminders"
 Cohesion: 0.04
@@ -383,15 +387,15 @@ Nodes (45): accentColor, _animCtrl, build, _buildAddRow, _buildArchiveBackground
 
 ### Community 19 - "notifications_screen.dart"
 Cohesion: 0.10
-Nodes (18): AppNotification, createState, dispose, _ignoreNotification, initState, _load, _loading, _markAllRead (+10 more)
+Nodes (17): createState, dispose, _ignoreNotification, initState, _load, _loading, _markAllRead, _markRead (+9 more)
 
 ### Community 20 - "Penalties Management"
 Cohesion: 0.06
-Nodes (32): _AddPenaltyDialog, _AddPenaltyDialogState, _amountCtrl, approvedBy, color, _confirmDelete, createState, currentUserId (+24 more)
+Nodes (34): _AddPenaltyDialog, _AddPenaltyDialogState, _amountCtrl, approvedBy, color, _confirmDelete, createState, currentUserId (+26 more)
 
 ### Community 21 - "Shared UI Widgets"
 Cohesion: 0.06
-Nodes (32): _AgendaEventTile, _AgendaForDay, _CurrentTimeLine, _DeptContextChip, _DetailRow, _EventLinkRow, _MonthBody, _MonthGrid (+24 more)
+Nodes (34): _AgendaEventTile, _AgendaForDay, _CurrentTimeLine, _DeptContextChip, _DetailRow, _EventLinkRow, _MonthBody, _MonthGrid (+26 more)
 
 ### Community 22 - "Router & Routes"
 Cohesion: 0.05
@@ -399,27 +403,27 @@ Nodes (6): build, _FinanceRouter, icon, makeRouter, message, _PrivilegeDeniedScr
 
 ### Community 23 - "Department Revenue Sheet"
 Cohesion: 0.06
-Nodes (28): _buildTable, _buildTotals, color, columnLabels, _confirmCancel, _confirmVoid, createState, DepartmentRevenueSheetScreen (+20 more)
+Nodes (28): _buildTable, _buildTotals, color, columnLabels, _confirmCancel, _confirmVoid, createState, dispose (+20 more)
 
 ### Community 24 - "DB Schema: notify/teams"
-Cohesion: 0.13
-Nodes (35): public.list_active_teams(), public.notify_action(), public.ai_interactions, public.app_versions, public.cell_audit_log, public.client_profiles, public.client_task_column_visibility, public.client_task_visibility (+27 more)
+Cohesion: 0.11
+Nodes (36): public.get_profile_by_email(), public.guard_profile_privileged_fields(), public.init_client_task_visibility(), public.is_global_admin(), public.archive_completed_tasks(), public.assert_super_admin(), public.get_profile_by_email(), public.send_attendance_reminders() (+28 more)
 
 ### Community 25 - "Workspace Scope"
 Cohesion: 0.06
 Nodes (30): activeClientTypeFilter, activeDepartmentTeamId, allTeams, _auth, authorizedDepartments, canAccessExpenses, canSwitch, copyWith (+22 more)
 
 ### Community 26 - "Team Members"
-Cohesion: 0.07
-Nodes (29): _addFoundUser, _adding, build, _buildEmptyMembers, createState, dispose, _emailCtrl, _emailRegex (+21 more)
+Cohesion: 0.06
+Nodes (31): _addFoundUser, _adding, build, _buildEmptyMembers, createState, dispose, _emailCtrl, _emailRegex (+23 more)
 
 ### Community 27 - "Team Performance"
 Cohesion: 0.06
 Nodes (33): TaskModel, activeCount, assigned, assignmentRejected, AssignmentRejection, at, awaitingAcceptance, awaitingReview (+25 more)
 
 ### Community 28 - "WorkspaceScopeNotifier"
-Cohesion: 0.06
-Nodes (35): TeamFilterNotifier, WorkspaceScopeNotifier, CalendarEventScope, eventTypeForDepartment, isBookingDepartment, _apply, build, DepartmentSwitcher (+27 more)
+Cohesion: 0.10
+Nodes (21): WorkspaceScopeNotifier, build, didChangeDependencies, CalendarScreen, _CalendarScreenState, didChangeDependencies, initState, _isMontageWorkspace (+13 more)
 
 ### Community 29 - "Local Notifications"
 Cohesion: 0.06
@@ -431,31 +435,31 @@ Nodes (28): amount, applyPenalty, approvedByName, approvePenalty, _client, creat
 
 ### Community 31 - "Finance Migrations M1-M3"
 Cohesion: 0.11
-Nodes (18): idx_crm_entries_source_type, idx_crm_entries_team_id, idx_crm_payments_status, public.crm_entry_corrections, public.crm_payment_audit, crm_entry_amount_guard, crm_payment_overpay_guard, crm_payment_status_sync (+10 more)
+Nodes (17): idx_crm_entries_source_type, idx_crm_entries_team_id, idx_crm_payments_status, public.crm_entry_corrections, public.crm_payment_audit, crm_entry_amount_guard, crm_payment_overpay_guard, crm_payment_status_sync (+9 more)
 
 ### Community 32 - "Auth Session Notifier"
 Cohesion: 0.05
 Nodes (31): authenticateBiometrics, AuthStatus, _checkSession, completeBiometricPrompt, _department, departmentGatePending, departmentResolution, departmentResolveFailed (+23 more)
 
 ### Community 33 - "advanced_analytics_screen.dart"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (18): AdvancedAnalyticsScreen, _AdvancedAnalyticsScreenState, createState, _dept, dispose, _empty, initState, _isAdmin (+10 more)
 
 ### Community 34 - "Team Privileges"
-Cohesion: 0.08
-Nodes (24): build, _buildBody, _buildCard, _buildSetupRequired, createState, description, icon, initState (+16 more)
+Cohesion: 0.05
+Nodes (38): canCreateEmployees, canManageAttendance, canManageClients, canManageExpenses, canManagePenalties, canManageTasks, canViewFinance, copyWith (+30 more)
 
 ### Community 35 - "task table screen"
 Cohesion: 0.05
 Nodes (32): _applyHidden, _buildColumns, _buildRows, _colPrefsKey, _columns, _CommentsCountBadge, count, createState (+24 more)
 
 ### Community 36 - "public.events"
-Cohesion: 0.12
-Nodes (21): event_reminders_pending_idx, events_team_id_idx, public.event_reminders, public.cleanup_event_reminders(), public.notify_event_created(), public.send_event_reminders(), public.tg_event_reset_reminders(), trg_event_reset_reminders (+13 more)
+Cohesion: 0.09
+Nodes (26): event_reminders_pending_idx, events_team_id_idx, public.event_reminders, public.cleanup_event_reminders(), public.notify_event_created(), public.send_event_reminders(), public.tg_event_reset_reminders(), trg_event_reset_reminders (+18 more)
 
 ### Community 37 - "main"
-Cohesion: 0.08
-Nodes (13): auth, build, createState, didChangeDependencies, dispose, initState, initWindow, main (+5 more)
+Cohesion: 0.07
+Nodes (18): TeamPrivilegesNotifier, _load, auth, build, CbToDoApp, _CbToDoAppState, createState, didChangeAppLifecycleState (+10 more)
 
 ### Community 38 - "login screen"
 Cohesion: 0.11
@@ -469,9 +473,9 @@ Nodes (29): LocaleController, ThemeController, build, build, build, _biometricEn
 Cohesion: 0.08
 Nodes (25): _allUsers, canChangeRole, _changeRole, _counts, createState, _error, initState, _isAdmin (+17 more)
 
-### Community 41 - "public.tasks"
-Cohesion: 0.06
-Nodes (30): public.guard_transferred_task_assignees(), public.handoff_task(), public.handoff_task(), public.sender_task_ids(), public.review_task(), public.submit_task_for_review(), public.respond_to_assignment(), public.respond_to_assignment() (+22 more)
+### Community 41 - "public.task_assignees"
+Cohesion: 0.08
+Nodes (20): public.review_task(), public.review_task(), public.notify_task_all(), public.notify_task_status(), public.review_task(), public.submit_task_for_review(), public.respond_to_assignment(), public.respond_to_assignment() (+12 more)
 
 ### Community 42 - "user privileges screen"
 Cohesion: 0.08
@@ -491,7 +495,7 @@ Nodes (20): ArchiveCompletedTasksDialog, _ArchiveCompletedTasksDialogState, buil
 
 ### Community 46 - "team screen"
 Cohesion: 0.08
-Nodes (17): build, _openClient, _addEmployee, build, _busy, createState, _InactiveBadge, initState (+9 more)
+Nodes (15): canChangeStatus, canManage, DeactivationPolicy, _addEmployee, _busy, createState, _InactiveBadge, initState (+7 more)
 
 ### Community 47 - "company ledger repository"
 Cohesion: 0.07
@@ -507,7 +511,7 @@ Nodes (21): build, _buildFirstTimeEmpty, _confirmDelete, createState, icon, init
 
 ### Community 50 - "notification repository"
 Cohesion: 0.09
-Nodes (21): body, _client, createdAt, createNotification, fetchAll, fetchForTeam, fetchForUser, fromMap (+13 more)
+Nodes (22): AppNotification, body, _client, createdAt, createNotification, fetchAll, fetchForTeam, fetchForUser (+14 more)
 
 ### Community 51 - "dependencies"
 Cohesion: 0.07
@@ -539,43 +543,43 @@ Nodes (17): _auth, canCreateEmployees, canManageAttendance, canManageClients, ca
 
 ### Community 58 - "attendance_admin_screen.dart"
 Cohesion: 0.04
-Nodes (45): AttendanceAdminScreen, _AttendanceAdminScreenState, _cell, _colHead, createState, _dateOnly, _day, _dayShort (+37 more)
+Nodes (43): _cell, _colHead, createState, _dateOnly, _day, _dayShort, _dayTile, dispose (+35 more)
 
 ### Community 59 - "profile repository"
 Cohesion: 0.07
 Nodes (24): clearFcmTokenIfMatches, _client, createUser, deactivateEmployee, fetchAll, fetchByEmail, fetchById, fetchByTeam (+16 more)
 
 ### Community 60 - "AuthNotifier"
-Cohesion: 0.05
-Nodes (45): AuthNotifier, build, _checking, _checkStatus, createState, PendingApprovalScreen, _PendingApprovalScreenState, _signOut (+37 more)
+Cohesion: 0.07
+Nodes (28): AuthNotifier, build, DepartmentGateScreen, _loadUnread, _showAddEventSheet, _showEditEventSheet, _showEventDetail, build (+20 more)
 
 ### Community 61 - "signup_screen.dart"
-Cohesion: 0.12
-Nodes (15): _awaitingEmailConfirmation, build, _confCtrl, createState, dispose, _emailCtrl, _error, _loading (+7 more)
+Cohesion: 0.11
+Nodes (18): build, _awaitingEmailConfirmation, build, _buildEmailConfirmationView, _buildForm, _confCtrl, createState, dispose (+10 more)
 
 ### Community 62 - "wifi_attendance_service.dart"
 Cohesion: 0.05
-Nodes (29): checkNow, dispose, _employeeId, _ensureLocationPermission, _evaluate, _finalizeCheckout, getCompanySsids, _handleConnected (+21 more)
+Nodes (35): checkNow, classifyOfficeWifi, classifyWindows, dispose, _employeeId, _ensureLocationPermission, _evaluate, _finalizeCheckout (+27 more)
 
-### Community 63 - "department_gate.dart"
-Cohesion: 0.33
-Nodes (5): DepartmentGate, DepartmentResolution, isFailed, isPending, isRequired
+### Community 63 - "../models/profile_model.dart"
+Cohesion: 0.15
+Nodes (9): DepartmentGate, DepartmentResolution, isFailed, isPending, isRequired, departmentTeamIdFor, RevenueCreateScope, departmentTeamIdFor (+1 more)
 
 ### Community 64 - "task permissions"
 Cohesion: 0.10
 Nodes (19): ProfileModel, canAddComment, canCreateTask, canDeleteTask, canEditAdminFields, canEditFull, canEditProgress, canEditStatus (+11 more)
 
 ### Community 65 - "push notification service"
-Cohesion: 0.08
+Cohesion: 0.09
 Nodes (14): _currentToken, _currentUserId, _firebaseMessagingBackgroundHandler, init, _initialized, instance, _platform, PushNotificationService (+6 more)
 
 ### Community 66 - "department workspace screen"
-Cohesion: 0.07
-Nodes (15): build, build, build, children, _CompanyOverviewBanner, departmentCount, DepartmentWorkspaceScreen, _enterDepartment (+7 more)
+Cohesion: 0.11
+Nodes (12): build, children, _CompanyOverviewBanner, departmentCount, DepartmentWorkspaceScreen, icon, _iconFor, label (+4 more)
 
 ### Community 67 - "app settings repository"
-Cohesion: 0.07
-Nodes (23): AppSettingsRepository, _cleanSsidList, clearWorkDataCutoffDate, _client, _decodeSsidList, getWifiSsid, getWifiSsids, getWorkDataCutoffDate (+15 more)
+Cohesion: 0.11
+Nodes (17): AppSettingsRepository, _cleanSsidList, clearWorkDataCutoffDate, _client, _decodeSsidList, getWifiSsid, getWifiSsids, getWorkDataCutoffDate (+9 more)
 
 ### Community 68 - "team repository"
 Cohesion: 0.12
@@ -585,17 +589,13 @@ Nodes (15): _client, create, deactivate, delete, fetchAll, fetchAllAdmin, fetchA
 Cohesion: 0.06
 Nodes (30): build, _c, _chip, color, createState, didUpdateWidget, dispose, _editButton (+22 more)
 
-### Community 70 - "PROPOSED_isolation_migration.sql"
-Cohesion: 0.12
-Nodes (9): public.get_profile_by_email(), public.guard_profile_privileged_fields(), public.init_client_task_visibility(), public.is_global_admin(), public.archive_completed_tasks(), public.assert_super_admin(), public.get_profile_by_email(), public.get_profile_by_email() (+1 more)
-
 ### Community 71 - "client model"
 Cohesion: 0.12
 Nodes (15): address, ClientModel, clientType, companyName, contactPerson, contractEndDate, contractStartDate, createdAt (+7 more)
 
 ### Community 72 - "package:flutter_test/flutter_test.dart"
-Cohesion: 0.06
-Nodes (12): main, main, _e, main, main, main, main, main (+4 more)
+Cohesion: 0.05
+Nodes (13): main, main, _e, main, main, main, main, main (+5 more)
 
 ### Community 73 - "index"
 Cohesion: 0.22
@@ -622,8 +622,8 @@ Cohesion: 0.13
 Nodes (13): DashboardRepository, DashboardStats, doneTasks, _fetchAdminScopedStats, fetchStats, inProgressTasks, presentToday, _safeQuery (+5 more)
 
 ### Community 79 - "supabase service"
-Cohesion: 0.08
-Nodes (21): AnalyticsRepository, assignees, _client, completion, dueDate, fetchTaskStats, fromMap, isCompleted (+13 more)
+Cohesion: 0.14
+Nodes (9): _client, fetchForTeam, save, TeamPrivilegesRepository, _client, fetchForUser, fetchForUserOrDefaults, save (+1 more)
 
 ### Community 80 - "start reminder offsets"
 Cohesion: 0.13
@@ -631,7 +631,7 @@ Nodes (14): allowed, dedupKey, dueAt, error, failed, isAllowed, isDue, label (+6
 
 ### Community 81 - "client_detail_screen.dart"
 Cohesion: 0.04
-Nodes (43): _Activity, build, _buildActivity, _buildCalendar, _buildOverview, children, _client, clientId (+35 more)
+Nodes (46): _Activity, build, _buildActivity, _buildCalendar, _buildOverview, children, _client, ClientDetailScreen (+38 more)
 
 ### Community 82 - "task model"
 Cohesion: 0.14
@@ -650,8 +650,8 @@ Cohesion: 0.15
 Nodes (8): _anonKey, auth, client, currentSession, currentUser, initialize, SupabaseService, _url
 
 ### Community 86 - "public.tg_prevent_task_cycle"
-Cohesion: 0.11
-Nodes (7): attendance_guard_self_write, public.tg_attendance_guard_self_write(), public.tg_prevent_task_cycle(), tg_tasks_hierarchy_lock, tg_tasks_prevent_cycle, public.guard_task_employee_fields(), public.edit_work_session()
+Cohesion: 0.12
+Nodes (8): attendance_guard_self_write, public.tg_attendance_guard_self_write(), public.guard_task_employee_fields(), public.guard_transferred_task_assignees(), trg_guard_transferred_task_assignees, trg_guard_transferred_task_definition, trg_guard_transferred_task_delete, public.edit_work_session()
 
 ### Community 87 - "keyboard_aware_sheet.dart"
 Cohesion: 0.17
@@ -670,8 +670,8 @@ Cohesion: 0.07
 Nodes (26): durationAt, editedAt, endedAt, endedById, endedByName, endedOnHold, endReason, formatClock (+18 more)
 
 ### Community 91 - "workspace_routing.dart"
-Cohesion: 0.12
-Nodes (11): departmentGateRedirect, entryRouteFor, guardWorkspaces, isAdminProductionCalendarOnly, isProductionCalendarOnly, productionRedirect, WorkspaceRouting, departmentTeamIdFor (+3 more)
+Cohesion: 0.22
+Nodes (7): departmentGateRedirect, entryRouteFor, guardWorkspaces, isAdminProductionCalendarOnly, isProductionCalendarOnly, productionRedirect, WorkspaceRouting
 
 ### Community 92 - "notification trigger service"
 Cohesion: 0.11
@@ -686,16 +686,12 @@ Cohesion: 0.12
 Nodes (12): clear, dispose, _loaded, loadTeams, reload, _scope, select, selectedTeam (+4 more)
 
 ### Community 95 - "static const"
-Cohesion: 0.18
-Nodes (10): AppTime, cairo, _dst, fromCairoToUtc, hm, hm2, _isDst, _lastWeekday (+2 more)
-
-### Community 96 - "public.notifications"
 Cohesion: 0.17
-Nodes (7): public.send_attendance_reminders(), public.event_recipient_ids(), public.notify_event_created(), public.send_event_reminders(), public.notify_event_created(), on_notification_created_send_fcm, public.notifications
+Nodes (10): AppTime, cairo, _dst, fromCairoToUtc, hm, hm2, _isDst, _lastWeekday (+2 more)
 
 ### Community 97 - "monthly_revenue_screen.dart"
 Cohesion: 0.05
-Nodes (42): CrmPayment, _amt, clientId, ClientMonthlyPaymentsScreen, _ClientMonthlyPaymentsScreenState, clientName, _ClientRevenueCard, color (+34 more)
+Nodes (38): CrmPayment, _amt, clientId, clientName, _ClientRevenueCard, color, createState, dispose (+30 more)
 
 ### Community 98 - "super admin pdf exporter"
 Cohesion: 0.18
@@ -714,12 +710,12 @@ Cohesion: 0.12
 Nodes (13): addOption, _cache, _client, colorForStatus, _defaults, deleteOption, _fallback, fetchOptions (+5 more)
 
 ### Community 102 - "app roles"
-Cohesion: 0.18
+Cohesion: 0.20
 Nodes (9): admin, all, AppRoles, client, employee, manager, staff, superAdmin (+1 more)
 
 ### Community 103 - "departments"
-Cohesion: 0.13
-Nodes (12): _aliases, all, Department, Departments, DepartmentX, fromLabel, fromTeam, accessibleDepartments (+4 more)
+Cohesion: 0.22
+Nodes (7): _aliases, all, Department, Departments, DepartmentX, fromLabel, fromTeam
 
 ### Community 104 - "String?"
 Cohesion: 0.20
@@ -734,40 +730,40 @@ Cohesion: 0.25
 Nodes (6): accent, background, border, card, DarkPremium, onAccent
 
 ### Community 107 - "package:task_ora/core/models/task_model.dart"
-Cohesion: 0.09
-Nodes (15): _compute, _done, i, main, _now, _t, main, _task (+7 more)
+Cohesion: 0.10
+Nodes (13): main, _task, _a, main, _t, _dst, main, normal (+5 more)
 
 ### Community 108 - "archived_tasks_screen.dart"
 Cohesion: 0.11
 Nodes (16): _archivedTasks, ArchivedTasksScreen, _ArchivedTasksScreenState, build, createState, dispose, initState, _inspectTask (+8 more)
 
 ### Community 109 - "../../core/theme/app_theme.dart"
-Cohesion: 0.13
-Nodes (11): build, fontSize, forViewer, isMoved, label, movedAwayFrom, MovedTaskBadge, MovedTaskLabel (+3 more)
+Cohesion: 0.22
+Nodes (8): build, fontSize, forViewer, isMoved, label, movedAwayFrom, MovedTaskBadge, MovedTaskLabel
 
 ### Community 110 - "sales_sheet_screen.dart"
 Cohesion: 0.08
 Nodes (21): _addRow, _arabic, build, _busy, _cell, _cellStyle, createState, _deleteRow (+13 more)
 
 ### Community 111 - "my_application.cc"
-Cohesion: 0.05
-Nodes (14): fl_register_plugins(), main(), first_frame_cb(), my_application_activate(), my_application_class_init(), my_application_dispose(), my_application_init(), my_application_local_command_line() (+6 more)
+Cohesion: 0.18
+Nodes (6): fl_register_plugins(), my_application_activate(), my_application_class_init(), my_application_dispose(), my_application_shutdown(), my_application_startup()
 
 ### Community 112 - "forgot_password_screen.dart"
-Cohesion: 0.15
-Nodes (10): createState, dispose, _emailCtrl, _error, _FormView, _loading, onSend, _send (+2 more)
+Cohesion: 0.14
+Nodes (12): createState, dispose, _emailCtrl, _error, ForgotPasswordScreen, _ForgotPasswordScreenState, _FormView, _loading (+4 more)
 
 ### Community 113 - "currency"
-Cohesion: 0.15
-Nodes (10): code, compact, egp, egpCompact, _grouped, Money, confirmedStatus, managerCanConfirm (+2 more)
+Cohesion: 0.29
+Nodes (6): code, compact, egp, egpCompact, _grouped, Money
 
 ### Community 114 - "calendar attendee scope"
 Cohesion: 0.29
 Nodes (6): attendeeAllowed, CalendarAttendeeScope, CalendarDaySpan, coversDay, keepEligible, ownerTeamId
 
 ### Community 115 - "sheet_in_shell_keyboard_test.dart"
-Cohesion: 0.15
-Nodes (10): main, _app, branch, getRect, _kKeyboard, main, pumpAndSettle, pumpWidget (+2 more)
+Cohesion: 0.11
+Nodes (13): main, _app, branch, getRect, _kKeyboard, main, pumpAndSettle, pumpWidget (+5 more)
 
 ### Community 116 - "PROPOSED company ledger"
 Cohesion: 0.48
@@ -809,9 +805,9 @@ Nodes (4): compilerOptions, allowJs, lib, strict
 Cohesion: 0.22
 Nodes (8): Antivirus / SmartScreen, Launch at login, Prerequisites (build machine), Releasing a new version — step by step, TaskOra Windows installer, Updating TaskOra on Windows, User data is never touched, What the installer does
 
-### Community 128 - "Route /notifications"
-Cohesion: 0.50
-Nodes (3): _onNotificationTap, initState, _buildAppBar
+### Community 128 - "build"
+Cohesion: 0.12
+Nodes (6): _onNotificationTap, initState, _buildAppBar, build, build, _enterDepartment
 
 ### Community 129 - "package.json"
 Cohesion: 0.67
@@ -842,7 +838,7 @@ Cohesion: 0.10
 Nodes (16): chronological, ClientHistory, compareTo, covers, eventsInMonth, hashCode, initialMonth, month (+8 more)
 
 ### Community 138 - "win32_window.cpp"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (7): EnableNonClientDpiScaling, Scale(), Win32Window::Win32Window(), WindowClassRegistrar, class_registered_, WindowClassRegistrar::GetWindowClass(), instance_
 
 ### Community 139 - "with"
@@ -853,9 +849,9 @@ Nodes (19): permissions, runs-on, steps, jobs, deploy, name, on, push (+11 more)
 Cohesion: 0.29
 Nodes (6): ApkDownloadBanner, _ApkDownloadBannerState, apkUrl, build, createState, downloadApk
 
-### Community 143 - "task_handoff_lock_test.dart"
-Cohesion: 0.25
-Nodes (6): _dst, main, normal, _src, _task, transferred
+### Community 143 - "public.tasks"
+Cohesion: 0.07
+Nodes (22): public.guard_transferred_task_assignees(), public.handoff_task(), public.handoff_task(), public.tg_prevent_task_cycle(), tg_tasks_hierarchy_lock, tg_tasks_prevent_cycle, public.sender_task_ids(), public.list_active_teams() (+14 more)
 
 ### Community 144 - "_gate_sql_guards.mjs"
 Cohesion: 0.17
@@ -879,10 +875,10 @@ Nodes (7): public.task_work_sessions, public.tg_task_work_sessions(), task_work_
 
 ### Community 149 - "montage_task_table.dart"
 Cohesion: 0.04
-Nodes (45): _actionsCell, _assigneeCell, base, branch, build, _cell, _Col, _collapsedGroups (+37 more)
+Nodes (47): _actionsCell, _assigneeCell, base, branch, build, _cell, _Col, _collapsedGroups (+39 more)
 
 ### Community 150 - "bool get"
-Cohesion: 0.22
+Cohesion: 0.20
 Nodes (6): isArabic, _kAppLang, _load, _locale, setLanguage, toggleLanguage
 
 ### Community 173 - "Supabase"
@@ -890,8 +886,8 @@ Cohesion: 0.11
 Nodes (15): Fix suggestion, Source, What happened, Skill Feedback, Steps, Core Principles, Debugging, Making and Committing Schema Changes (+7 more)
 
 ### Community 174 - "FlutterWindow"
-Cohesion: 0.11
-Nodes (4): FlutterWindow, flutter_controller_, FlutterWindow::FlutterWindow(), project_
+Cohesion: 0.17
+Nodes (3): FlutterWindow, flutter_controller_, project_
 
 ### Community 175 - "Changelog"
 Cohesion: 0.12
@@ -906,8 +902,8 @@ Cohesion: 0.11
 Nodes (17): app_links, connectivity_plus, file_selector_macos, firebase_core, firebase_messaging, flutter_local_notifications, flutter_secure_storage_macos, Foundation (+9 more)
 
 ### Community 178 - "Win32Window"
-Cohesion: 0.18
-Nodes (5): RegisterPlugins(), Win32Window, child_content_, quit_on_close_, window_handle_
+Cohesion: 0.24
+Nodes (4): Win32Window, child_content_, quit_on_close_, window_handle_
 
 ### Community 179 - "utils.cpp"
 Cohesion: 0.16
@@ -918,20 +914,20 @@ Cohesion: 0.17
 Nodes (11): background_color, description, display, gcm_sender_id, icons, name, orientation, prefer_related_applications (+3 more)
 
 ### Community 181 - "State"
-Cohesion: 0.08
-Nodes (38): _ColumnOptionsSheet, _ColumnOptionsSheetState, NotionTable, _NotionTableState, ForgotPasswordScreen, _ForgotPasswordScreenState, _AddEventSheet, _AddEventSheetState (+30 more)
+Cohesion: 0.06
+Nodes (48): _ColumnOptionsSheet, _ColumnOptionsSheetState, NotionTable, _NotionTableState, AttendanceAdminScreen, _AttendanceAdminScreenState, _AddEventSheet, _AddEventSheetState (+40 more)
 
 ### Community 182 - "Section Definitions"
 Cohesion: 0.20
 Nodes (9): 1. Query Performance (query), 2. Connection Management (conn), 3. Security & RLS (security), 4. Schema Design (schema), 5. Concurrency & Locking (lock), 6. Data Access Patterns (data), 7. Monitoring & Diagnostics (monitor), 8. Advanced Features (advanced) (+1 more)
 
-### Community 183 - "package:provider/provider.dart"
-Cohesion: 0.05
-Nodes (23): color, columnId, fromMap, id, isDefault, label, position, TaskStatusOption (+15 more)
+### Community 183 - "bottom_nav_shell.dart"
+Cohesion: 0.12
+Nodes (11): _allItems, BottomNavShell, _BottomNavShellState, build, _clientBranchIndices, createState, dispose, _employeeBranchIndices (+3 more)
 
-### Community 184 - "team_privileges_model.dart"
-Cohesion: 0.13
-Nodes (14): canCreateEmployees, canManageAttendance, canManageClients, canManageExpenses, canManagePenalties, canManageTasks, canViewFinance, copyWith (+6 more)
+### Community 184 - "../../core/theme/app_theme.dart"
+Cohesion: 0.08
+Nodes (20): build, _checking, _checkStatus, createState, PendingApprovalScreen, _PendingApprovalScreenState, _signOut, build (+12 more)
 
 ### Community 185 - "montage_links.dart"
 Cohesion: 0.07
@@ -977,17 +973,21 @@ Nodes (3): Evidence (measured 2026-10-31, after sender-dept + C1 team-check + UI
 Cohesion: 0.33
 Nodes (3): _c, clients, main
 
+### Community 198 - "package:go_router/go_router.dart"
+Cohesion: 0.18
+Nodes (8): TeamFilterNotifier, build, _chip, TeamFilterChip, build, WorkspaceHeaderBar, initState, initState
+
 ### Community 204 - "List"
 Cohesion: 0.22
 Nodes (7): added, AssigneeDiff, compute, isEmpty, lead, leadChanged, removed
 
-### Community 239 - "bool get"
-Cohesion: 0.25
-Nodes (5): _dark, isDark, _kDarkMode, _load, setDark
+### Community 239 - "department_switcher.dart"
+Cohesion: 0.14
+Nodes (9): _dark, isDark, _kDarkMode, _load, setDark, _apply, build, DepartmentSwitcher (+1 more)
 
-### Community 240 - "TeamPrivilegesNotifier"
-Cohesion: 0.25
-Nodes (7): TeamPrivilegesNotifier, _load, PenaltyManagementScreen, _PenaltyManagementScreenState, CbToDoApp, _CbToDoAppState, didChangeAppLifecycleState
+### Community 240 - "analytics_repository.dart"
+Cohesion: 0.15
+Nodes (12): AnalyticsRepository, assignees, _client, completion, dueDate, fetchTaskStats, fromMap, isCompleted (+4 more)
 
 ### Community 245 - "sales_sheet_repository.dart"
 Cohesion: 0.18
@@ -1037,17 +1037,13 @@ Nodes (4): windows, generate, icon_size, image_path
 Cohesion: 0.29
 Nodes (5): main, _mkt, _mon, _name, _t
 
-### Community 264 - "public.notify_task_status"
-Cohesion: 0.33
-Nodes (3): public.notify_task_all(), public.notify_task_status(), public.notify_task_status()
+### Community 265 - "../constants/departments.dart"
+Cohesion: 0.17
+Nodes (8): CalendarEventScope, eventTypeForDepartment, isBookingDepartment, accessibleDepartments, canAccess, canAccessExpenses, DepartmentService, isGlobal
 
-### Community 265 - "tavatar_test.dart"
-Cohesion: 0.40
-Nodes (3): main, _pump, pumpWidget
-
-### Community 269 - "../../core/models/profile_model.dart"
-Cohesion: 0.40
-Nodes (3): canChangeStatus, canManage, DeactivationPolicy
+### Community 269 - "n8n_service.dart"
+Cohesion: 0.20
+Nodes (6): getWebhookUrl, N8nService, notifyTaskUpdate, _prefKey, saveWebhookUrl, _statusLabel
 
 ### Community 274 - "Point"
 Cohesion: 0.21
@@ -1057,29 +1053,57 @@ Nodes (6): Point, x, y, Size, height, width
 Cohesion: 0.40
 Nodes (3): notificationRouteFor, null, refId
 
-### Community 281 - "Route /login"
+### Community 281 - "task_status_option.dart"
+Cohesion: 0.22
+Nodes (8): color, columnId, fromMap, id, isDefault, label, position, TaskStatusOption
+
+### Community 284 - "List"
+Cohesion: 0.25
+Nodes (6): locationBlocked, parse, read, ssids, WindowsWifi, WindowsWifiInfo
+
+### Community 287 - "montage_monthly_progress_test.dart"
+Cohesion: 0.25
+Nodes (6): _compute, _done, i, main, _now, _t
+
+### Community 290 - "@visibleForTesting"
 Cohesion: 0.50
-Nodes (3): build, _buildEmailConfirmationView, _buildForm
+Nodes (3): montageColumnWidths, compareTasksByEmployee, taskEmployeeSortKey
+
+### Community 293 - "_MyApplication"
+Cohesion: 0.29
+Nodes (5): first_frame_cb(), my_application_init(), _MyApplication, dart_entrypoint_arguments, parent_instance
+
+### Community 297 - "task_month_visibility_test.dart"
+Cohesion: 0.29
+Nodes (5): main, _me, oct, _other, _task
+
+### Community 298 - "static const String"
+Cohesion: 0.33
+Nodes (4): confirmedStatus, managerCanConfirm, MontageCompletion, pendingStatus
+
+### Community 300 - "build"
+Cohesion: 0.50
+Nodes (3): build, _openClient, build
 
 ## Knowledge Gaps
-- **2969 isolated node(s):** `WorkClockState`, `id`, `taskId`, `round`, `startedAt` (+2964 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3689 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **3000 isolated node(s):** `TaskRepository`, `_client`, `_taskSelect`, `fetchTasksForProfile`, `archiveCompletedTasks` (+2995 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3726 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **108 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AuthNotifier` connect `AuthNotifier` to `Calendar & Attendees`, `Task Board & Filters`, `Task Detail & Assignment`, `Clients Directory`, `User Management`, `Create User Flow`, `_EditEmployeeSheetState`, `_UserCardState`, `Super Admin Report PDF`, `Dashboard`, `notifications_screen.dart`, `Penalties Management`, `_TaskBoardScreenState`, `Router & Routes`, `Department Revenue Sheet`, `Workspace Scope`, `_ClientsScreenState`, `WorkspaceScopeNotifier`, `Auth Session Notifier`, `advanced_analytics_screen.dart`, `build`, `task table screen`, `_CreateUserScreenState`, `login screen`, `settings screen`, `roles editor screen`, `main`, `user privileges screen`, `archive completed tasks dialog`, `team screen`, `team management screen`, `State`, `package:provider/provider.dart`, `team privileges notifier`, `attendance_admin_screen.dart`, `signup_screen.dart`, `_CreateTaskSheetState`, `archived_tasks_screen.dart`, `sales_sheet_screen.dart`, `forgot_password_screen.dart`, `TeamPrivilegesNotifier`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
-- **What connects `WorkClockState`, `id`, `taskId` to the rest of the system?**
-  _2969 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Why does `AuthNotifier` connect `AuthNotifier` to `Calendar & Attendees`, `Task Board & Filters`, `Task Detail & Assignment`, `Clients Directory`, `User Management`, `Create User Flow`, `_EditEmployeeSheetState`, `_UserCardState`, `Super Admin Report PDF`, `Dashboard`, `notifications_screen.dart`, `Penalties Management`, `Router & Routes`, `Department Revenue Sheet`, `Workspace Scope`, `WorkspaceScopeNotifier`, `Auth Session Notifier`, `advanced_analytics_screen.dart`, `build`, `task table screen`, `main`, `login screen`, `settings screen`, `roles editor screen`, `user privileges screen`, `archive completed tasks dialog`, `team screen`, `team management screen`, `State`, `../../core/theme/app_theme.dart`, `team privileges notifier`, `attendance_admin_screen.dart`, `signup_screen.dart`, `archived_tasks_screen.dart`, `sales_sheet_screen.dart`, `forgot_password_screen.dart`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **What connects `TaskRepository`, `_client`, `_taskSelect` to the rest of the system?**
+  _3000 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Calendar & Attendees` be split into smaller, more focused modules?**
-  _Cohesion score 0.012048192771084338 - nodes in this community are weakly interconnected._
-- **Why does `RegisterPlugins()` connect `Win32Window` to `my_application.cc`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _Cohesion score 0.011976047904191617 - nodes in this community are weakly interconnected._
+- **Why does `ProfileModel` connect `task permissions` to `Auth Session Notifier`, `Calendar & Attendees`, `Task Board & Filters`, `User Management`, `roles editor screen`, `user privileges screen`, `Create User Flow`, `Dashboard`, `profile model`, `Workspace Scope`, `Team Members`, `notification trigger service`?**
+  _High betweenness centrality (0.011) - this node is a cross-community bridge._
 - **Should `Super Admin Reports` be split into smaller, more focused modules?**
   _Cohesion score 0.015748031496062992 - nodes in this community are weakly interconnected._
-- **Why does `Win32Window` connect `Win32Window` to `flutter_window.h`, `win32_window.cpp`, `FlutterWindow`, `Point`, `.MessageHandler`?**
-  _High betweenness centrality (0.019) - this node is a cross-community bridge._
+- **Why does `WorkspaceScopeNotifier` connect `WorkspaceScopeNotifier` to `Calendar & Attendees`, `build`, `Task Board & Filters`, `Task Detail & Assignment`, `Clients Directory`, `Dashboard`, `Department Revenue Sheet`, `Workspace Scope`, `task table screen`, `settings screen`, `build`, `team screen`, `State`, `attendance_admin_screen.dart`, `department workspace screen`, `package:go_router/go_router.dart`, `List`, `monthly_revenue_screen.dart`, `department_switcher.dart`?**
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `Task Board & Filters` be split into smaller, more focused modules?**
-  _Cohesion score 0.015748031496062992 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.015503875968992248 - nodes in this community are weakly interconnected._

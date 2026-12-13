@@ -28,7 +28,12 @@ Write-Host "TaskOra version $appVersion (build $appBuild)"
 # ── Flutter Release build ───────────────────────────────────────────────────
 $release = Join-Path $root 'build\windows\x64\runner\Release'
 if (-not $SkipFlutterBuild) {
-  if (Get-Process task_ora -ErrorAction SilentlyContinue) {
+  # Only a copy running FROM the build folder locks the files being rebuilt;
+  # an installed copy (e.g. C:\Program Files\TaskOra) does not matter here.
+  $buildDir = Join-Path $root 'build'
+  $fromBuild = Get-Process task_ora -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($buildDir, [StringComparison]::OrdinalIgnoreCase) }
+  if ($fromBuild) {
     throw 'TaskOra is running from a build folder. Exit it (tray icon -> Exit) and re-run.'
   }
   # VS 2026 / CMake 4.3 breaks on rc.exe paths with spaces -> use the 8.3 path.
