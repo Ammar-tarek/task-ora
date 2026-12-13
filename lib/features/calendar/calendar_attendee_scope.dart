@@ -14,8 +14,7 @@ class CalendarAttendeeScope {
     required bool isAdmin,
     required String? activeDeptTeamId,
     required String? profileTeamId,
-  }) =>
-      isAdmin ? activeDeptTeamId : profileTeamId;
+  }) => isAdmin ? activeDeptTeamId : profileTeamId;
 
   /// Keep only the selected attendee ids that are still eligible (members of the
   /// event's department). Used to clear stale selections when the team changes.
@@ -33,8 +32,7 @@ class CalendarAttendeeScope {
   static bool attendeeAllowed({
     required String? eventTeamId,
     required String? attendeeTeamId,
-  }) =>
-      eventTeamId != null && attendeeTeamId == eventTeamId;
+  }) => eventTeamId != null && attendeeTeamId == eventTeamId;
 }
 
 /// Multi-day coverage: whether a calendar day falls within an event's span

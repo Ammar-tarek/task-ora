@@ -3,8 +3,120 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:task_ora/core/repositories/attendance_repository.dart';
 import 'package:task_ora/core/services/wifi_attendance_service.dart';
+import 'package:task_ora/core/services/windows_wifi.dart';
 
 void main() {
+  group('Windows WiFi (netsh)', () {
+    // Real `netsh wlan show interfaces` output (connected to Tawteen).
+    const connected = '''
+There is 1 interface on the system:
+
+    Name                   : WiFi
+    Description            : Intel(R) Dual Band Wireless-AC 3165
+    State                  : connected
+    SSID                   : Tawteen
+    AP BSSID               : 10:71:b3:00:ff:d2
+    Band                   : 5 GHz
+    Profile                : Tawteen
+''';
+    // Two adapters: a disconnected virtual one first, then the real one.
+    const twoAdapters = '''
+There are 2 interfaces on the system:
+
+    Name                   : Wi-Fi 2
+    State                  : disconnected
+
+    Name                   : WiFi
+    State                  : connected
+    SSID                   : Tawteen
+    BSSID                  : 10:71:b3:00:ff:d2
+''';
+    const blocked = '''
+Network shell commands need location permission to access WLAN information.
+Turn on Location services on the Location page in Privacy & security settings.
+ms-settings:privacy-location
+''';
+    const disconnected = '''
+There is 1 interface on the system:
+
+    Name                   : WiFi
+    State                  : disconnected
+''';
+
+    test('reads the SSID; BSSID lines never count', () {
+      expect(WindowsWifi.parse(connected).ssids, ['Tawteen']);
+      expect(WindowsWifi.parse(twoAdapters).ssids, ['Tawteen']);
+    });
+
+    test('company WiFi on any adapter → yes (even if Windows says the '
+        'network is "ethernet" / VPN)', () {
+      for (final out in [connected, twoAdapters]) {
+        expect(
+          WifiAttendanceService.classifyWindows(WindowsWifi.parse(out), [
+            'Tawteen',
+          ]),
+          OfficeWifi.yes,
+        );
+      }
+    });
+
+    test('Location off → unknown (never a false check-out)', () {
+      final info = WindowsWifi.parse(blocked);
+      expect(info.locationBlocked, isTrue);
+      expect(
+        WifiAttendanceService.classifyWindows(info, ['Tawteen']),
+        OfficeWifi.unknown,
+      );
+    });
+
+    test('WiFi off / other WiFi → no', () {
+      expect(
+        WifiAttendanceService.classifyWindows(WindowsWifi.parse(disconnected), [
+          'Tawteen',
+        ]),
+        OfficeWifi.no,
+      );
+      expect(
+        WifiAttendanceService.classifyWindows(
+          const WindowsWifiInfo(ssids: ['Home'], locationBlocked: false),
+          ['Tawteen'],
+        ),
+        OfficeWifi.no,
+      );
+    });
+  });
+
+  group('WifiAttendanceService.classifyOfficeWifi', () {
+    OfficeWifi c(
+      bool wifi,
+      String? name, [
+      List<String> cfg = const ['Tawteen'],
+    ]) => WifiAttendanceService.classifyOfficeWifi(
+      onWifi: wifi,
+      current: name,
+      configured: cfg,
+    );
+
+    test('company WiFi → yes', () {
+      expect(c(true, '"Tawteen"'), OfficeWifi.yes);
+    });
+    test('no WiFi at all / another readable WiFi → no (check-out)', () {
+      expect(c(false, null), OfficeWifi.no);
+      expect(c(true, 'HomeWiFi'), OfficeWifi.no);
+    });
+    test(
+      'name unreadable (background, GPS off) → unknown, never check-out',
+      () {
+        expect(c(true, null), OfficeWifi.unknown);
+        expect(c(true, '<unknown ssid>'), OfficeWifi.unknown);
+        expect(c(true, ''), OfficeWifi.unknown);
+      },
+    );
+    test('nothing configured → never counts', () {
+      expect(c(true, 'Tawteen', const []), OfficeWifi.no);
+    });
+  });
+
   group('WifiAttendanceService.matchesCompany', () {
     test('matches any configured network, ignoring quotes and spaces', () {
       expect(

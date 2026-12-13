@@ -56,9 +56,8 @@ class StartReminderOffsets {
   }
 
   /// Parse raw `event_start_reminder_offsets` rows into normalized offsets.
-  static List<int> parseRows(List<dynamic> rows) => normalize(
-        rows.map((r) => (r as Map)['offset_minutes'] as int),
-      );
+  static List<int> parseRows(List<dynamic> rows) =>
+      normalize(rows.map((r) => (r as Map)['offset_minutes'] as int));
 }
 
 /// Result of loading an event's start-reminder offsets. Distinguishes a
@@ -70,11 +69,11 @@ class ReminderLoadResult {
   final String? error; // non-null = read failed
 
   const ReminderLoadResult.ok(List<int> loaded)
-      : offsets = loaded,
-        error = null;
+    : offsets = loaded,
+      error = null;
   const ReminderLoadResult.failed(String message)
-      : offsets = null,
-        error = message;
+    : offsets = null,
+      error = message;
 
   bool get ok => error == null;
 }

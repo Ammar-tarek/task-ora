@@ -759,8 +759,9 @@ class TaskRepository {
     }
   }
 
-  /// Montage calendar: every STARTED task of [teamId], with each assignee's
-  /// assigned / submitted / finished timestamps for the calendar bars.
+  /// Montage calendar: every STARTED task of [teamId] plus every NEW task not
+  /// started yet (drawn as a black bar), with each assignee's assigned /
+  /// submitted / finished timestamps for the calendar bars.
   /// RLS still decides what the viewer may see. Returns [] when the
   /// started_at / finished_at migration is not applied yet (query error).
   static Future<List<TaskModel>> fetchStartedTasksForCalendar(
@@ -773,8 +774,8 @@ class TaskRepository {
             '*, task_assignees(*, profile:profiles!task_assignees_profile_id_fkey(full_name))',
           )
           .eq('team_id', teamId)
-          .not('started_at', 'is', null)
-          .order('started_at', ascending: true);
+          .or('started_at.not.is.null,status.eq.not_started')
+          .order('created_at', ascending: true);
       return (data as List)
           .map((m) => TaskModel.fromMap(m as Map<String, dynamic>))
           .toList();
@@ -1174,7 +1175,10 @@ class TaskRepository {
   /// another task ([hold] true), or RESUME it ([hold] false → in_progress).
   /// The DB trigger stops the work clock on hold and starts a new work round
   /// on resume. The status guard limits managers to their own department.
-  static Future<String?> setTaskHold(String taskId, {required bool hold}) async {
+  static Future<String?> setTaskHold(
+    String taskId, {
+    required bool hold,
+  }) async {
     try {
       await _client
           .from('tasks')
@@ -1427,6 +1431,10 @@ class TaskRepository {
     bool? hiddenFromClient,
     String? editedBy,
     String? editSummary,
+    // Montage: planned start (tasks.start_date). Written only when
+    // [setStartDate] is true, so other teams' saves never touch it.
+    String? startDate,
+    bool setStartDate = false,
   }) async {
     try {
       final payload = <String, dynamic>{
@@ -1434,6 +1442,7 @@ class TaskRepository {
         'priority': priority,
         'status': status,
         'due_date': dueDate,
+        if (setStartDate) 'start_date': startDate,
         'completion_percentage': completionPercentage,
         // explicit null clears the FK; only set when admin chose to change it
         if (clientId != null || clearClient) 'client_id': clientId,

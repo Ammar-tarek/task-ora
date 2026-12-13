@@ -111,6 +111,9 @@ class CalEvent {
   );
 }
 
+/// Montage calendar: colour of a new task's bar before anyone starts work.
+const Color kNotStartedBarColor = Color(0xFF1F1F1F);
+
 /// The event statuses the UI lets you pick, in display order.
 const List<String> kEventStatuses = [
   'pending',
@@ -370,7 +373,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final names = <String, String>{
       for (final sp in spans) sp.employeeId: sp.employeeName,
     };
-    final colors = EmployeeColors.assign(names.keys);
+    final colors = EmployeeColors.assign(names.keys.where((k) => k.isNotEmpty));
     setState(() {
       _loading = false;
       _montage = true;
@@ -394,7 +397,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 23,
                 59,
               ),
-              color: colors[sp.employeeId] ?? AppColors.primary,
+              // Not started yet → black; coloured once the employee starts.
+              color: sp.notStarted
+                  ? kNotStartedBarColor
+                  : colors[sp.employeeId] ?? AppColors.primary,
               isAllDay: true,
               status: sp.status,
               teamId: teamId,
@@ -715,8 +721,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: ids.isEmpty
           ? Text(
-              'No started tasks yet. A task appears here once its employee '
-              'presses Start work.',
+              'No tasks yet. A new task shows as a black bar, and takes the '
+              "employee's colour once they press Start work.",
               style: AppTextStyles.bodySm.copyWith(
                 color: AppColors.onSurfaceVariant,
               ),
@@ -732,6 +738,25 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       label: _employeeNames[id]!,
                       color: _employeeColors[id],
                     ),
+                  // Colour key: black = new task, nobody started it yet.
+                  if (_events.any((e) => e.color == kNotStartedBarColor)) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: kNotStartedBarColor,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Not started',
+                      style: AppTextStyles.bodySm.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

@@ -64,26 +64,29 @@ class NotificationTriggerService {
     _profile = profile;
     _lastCheck = DateTime.now().toUtc();
     LocalNotificationService.logDiag(
-        'notif START for user ${profile.id} (realtime + ${_pollInterval.inSeconds}s poll)');
+      'notif START for user ${profile.id} (realtime + ${_pollInterval.inSeconds}s poll)',
+    );
 
     // Path 1 — Realtime (instant while active).
-    _channel = SupabaseService.client
-        .channel('public:notifications:recipient_id=eq.${profile.id}')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'recipient_id',
-            value: profile.id,
-          ),
-          callback: (payload) => _handleRow(payload.newRecord, 'realtime'),
-        )
-      ..subscribe((status, error) {
-        LocalNotificationService.logDiag(
-            'realtime SUBSCRIBE status=$status error=$error');
-      });
+    _channel =
+        SupabaseService.client
+            .channel('public:notifications:recipient_id=eq.${profile.id}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.insert,
+              schema: 'public',
+              table: 'notifications',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'recipient_id',
+                value: profile.id,
+              ),
+              callback: (payload) => _handleRow(payload.newRecord, 'realtime'),
+            )
+          ..subscribe((status, error) {
+            LocalNotificationService.logDiag(
+              'realtime SUBSCRIBE status=$status error=$error',
+            );
+          });
 
     // Path 2 — Poll fallback (catches what the throttled socket missed).
     _pollTimer = Timer.periodic(_pollInterval, (_) => _poll());
@@ -101,7 +104,8 @@ class NotificationTriggerService {
       final rows = await SupabaseService.client
           .from('notifications')
           .select(
-              'id, type, title, body, reference_type, reference_id, recipient_id, created_at')
+            'id, type, title, body, reference_type, reference_id, recipient_id, created_at',
+          )
           .eq('recipient_id', p.id)
           .gt('created_at', since.toIso8601String())
           .order('created_at');
@@ -140,7 +144,8 @@ class NotificationTriggerService {
         : (DateTime.now().millisecondsSinceEpoch % 100000);
 
     LocalNotificationService.logDiag(
-        '$source notif id=$notifId type=$type title="$title"');
+      '$source notif id=$notifId type=$type title="$title"',
+    );
     LocalNotificationService.show(
       id: intId,
       title: title,

@@ -38,8 +38,10 @@ class BiometricService {
     try {
       final email = await _storage.read(key: _kCredEmail);
       final password = await _storage.read(key: _kCredPassword);
-      if (email != null && email.isNotEmpty &&
-          password != null && password.isNotEmpty) {
+      if (email != null &&
+          email.isNotEmpty &&
+          password != null &&
+          password.isNotEmpty) {
         return (email: email, password: password);
       }
     } catch (_) {}

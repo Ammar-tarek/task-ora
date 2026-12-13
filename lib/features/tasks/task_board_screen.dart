@@ -31,6 +31,7 @@ import '../../core/widgets/notion_table.dart';
 import '../../core/widgets/keyboard_aware_sheet.dart';
 import 'task_detail_sheet.dart';
 import 'montage/montage_task_table.dart';
+import 'montage/montage_task_grouping.dart';
 import 'montage/montage_task_actions.dart';
 import 'montage/montage_links.dart';
 
@@ -42,7 +43,38 @@ class TaskBoardScreen extends StatefulWidget {
   State<TaskBoardScreen> createState() => _TaskBoardScreenState();
 }
 
-enum _Sort { newest, oldest, dueDate, priorityHigh, clientAZ, titleAZ, moved }
+enum _Sort {
+  newest,
+  oldest,
+  dueDate,
+  priorityHigh,
+  clientAZ,
+  titleAZ,
+  employeeAZ,
+  moved,
+}
+
+/// Sort key for "Employee (A – Z)": the lead (else first) active assignee's
+/// name, lower-case. Null = unassigned (sorted last).
+@visibleForTesting
+String? taskEmployeeSortKey(TaskModel t) {
+  final active = t.assignees.where((a) => a.response != 'rejected').toList()
+    ..sort((a, b) => (b.isLead ? 1 : 0) - (a.isLead ? 1 : 0));
+  if (active.isEmpty) return null;
+  return active.first.fullName.trim().toLowerCase();
+}
+
+/// Compare two tasks by employee (A – Z), unassigned last, then newest first.
+@visibleForTesting
+int compareTasksByEmployee(TaskModel a, TaskModel b) {
+  final ka = taskEmployeeSortKey(a), kb = taskEmployeeSortKey(b);
+  if (ka != kb) {
+    if (ka == null) return 1;
+    if (kb == null) return -1;
+    return ka.compareTo(kb);
+  }
+  return b.createdAt.compareTo(a.createdAt);
+}
 
 class _TaskBoardScreenState extends State<TaskBoardScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
@@ -137,7 +169,8 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
       _filter = widget.initialFilter!;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scope = context.read<WorkspaceScopeNotifier>()..addListener(_onTeamChange);
+      _scope = context.read<WorkspaceScopeNotifier>()
+        ..addListener(_onTeamChange);
       // TeamFilterNotifier mirrors the scope — listening to the scope alone
       // avoids a double reload on every department switch.
       context.read<TeamFilterNotifier>().loadTeams();
@@ -269,8 +302,9 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
     // Montage-only quick filter (payment or status). Other departments never
     // set _montageFilter (the chips don't render), so this is a no-op for them.
     if (_isMontageView && _montageFilter != null) {
-      list =
-          list.where((t) => MontageTaskFilter.matches(t, _montageFilter)).toList();
+      list = list
+          .where((t) => MontageTaskFilter.matches(t, _montageFilter))
+          .toList();
     }
 
     // Client filter
@@ -322,6 +356,8 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
         list.sort((a, b) => (a.clientName ?? '').compareTo(b.clientName ?? ''));
       case _Sort.titleAZ:
         list.sort((a, b) => a.title.compareTo(b.title));
+      case _Sort.employeeAZ:
+        list.sort(compareTasksByEmployee);
       case _Sort.moved:
         // Moved (handed-off) tasks first, newest among them.
         list.sort((a, b) {
@@ -349,6 +385,8 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
         return S.t('client_az');
       case _Sort.titleAZ:
         return S.t('title_az');
+      case _Sort.employeeAZ:
+        return 'Employee (A – Z)';
       case _Sort.moved:
         return S.t('moved_tasks');
     }
@@ -516,17 +554,14 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
 
   /// "Moved to Montage" / "From Marketing" / "Marketing → Montage" for a
   /// task transferred between departments (null otherwise).
-  String? _movedLabel(TaskModel t) => MovedTaskLabel.forViewer(
-    t,
-    _profile?.teamId,
-    (id) {
-      if (id == null) return 'another department';
-      for (final team in _teams) {
-        if (team.id == id) return team.name;
-      }
-      return 'another department';
-    },
-  );
+  String? _movedLabel(TaskModel t) =>
+      MovedTaskLabel.forViewer(t, _profile?.teamId, (id) {
+        if (id == null) return 'another department';
+        for (final team in _teams) {
+          if (team.id == id) return team.name;
+        }
+        return 'another department';
+      });
 
   List<NotionRow> _buildRows() {
     final isMobile = MediaQuery.of(context).size.width < 600;
@@ -701,6 +736,7 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
                   _Sort.priorityHigh: 'Priority (high → low)',
                   _Sort.clientAZ: 'Client (A – Z)',
                   _Sort.titleAZ: 'Title (A – Z)',
+                  _Sort.employeeAZ: 'Employee (A – Z)',
                   _Sort.moved: 'Moved tasks',
                 };
                 final icons = {
@@ -710,6 +746,7 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
                   _Sort.priorityHigh: Icons.flag_outlined,
                   _Sort.clientAZ: Icons.business_outlined,
                   _Sort.titleAZ: Icons.sort_by_alpha,
+                  _Sort.employeeAZ: Icons.person_outline,
                   _Sort.moved: Icons.swap_horiz,
                 };
                 return ListTile(
@@ -1783,7 +1820,9 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
     if (!TaskHandoffLock.canHandoff(task, isGlobalAdmin: isGlobalAdmin)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Already transferred — only an admin can route it onward.'),
+          content: Text(
+            'Already transferred — only an admin can route it onward.',
+          ),
         ),
       );
       return;
@@ -1942,6 +1981,10 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
         child: MontageTaskTable(
           tasks: _filtered,
           movedLabelFor: _movedLabel,
+          // Admin "Sort: Employee (A – Z)" → employee sections here.
+          groupBy: _sort == _Sort.employeeAZ
+              ? MontageGroupBy.employee
+              : MontageGroupBy.classification,
           onRowTap: (id) => _showDetailSheet(context, id),
           // No onCreateMain → the table shows no duplicate "New Task" button;
           // the Board's own create (+ Task) is the single main-task creator.
@@ -2077,7 +2120,8 @@ class _TaskBoardScreenState extends State<TaskBoardScreen>
       }
     }
     // Transferred task cannot be deleted by a department (admin override only).
-    if (t != null && !TaskHandoffLock.canDelete(t, isGlobalAdmin: isGlobalAdmin)) {
+    if (t != null &&
+        !TaskHandoffLock.canDelete(t, isGlobalAdmin: isGlobalAdmin)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -2806,15 +2850,15 @@ class _KanbanCard extends StatelessWidget {
             color: isSelected
                 ? AppColors.gold.withValues(alpha: 0.12)
                 : (task.needsReassignment
-                    ? AppColors.error.withValues(alpha: 0.10)
-                    : AppColors.surfaceContainerLowest),
+                      ? AppColors.error.withValues(alpha: 0.10)
+                      : AppColors.surfaceContainerLowest),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isSelected
                   ? AppColors.gold
                   : (task.needsReassignment
-                      ? AppColors.error
-                      : AppColors.outlineVariant),
+                        ? AppColors.error
+                        : AppColors.outlineVariant),
               width: isSelected || task.needsReassignment ? 1.5 : 1.0,
             ),
             boxShadow: [
@@ -3065,7 +3109,9 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
         ? null
         : TaskCreateScope.departmentTeamIdFor(
             profile,
-            activeTeamId: context.read<WorkspaceScopeNotifier>().activeDepartmentTeamId,
+            activeTeamId: context
+                .read<WorkspaceScopeNotifier>()
+                .activeDepartmentTeamId,
           );
     final s = context.read<WorkspaceScopeNotifier>();
     _isMontage = profile?.isAdmin == true
@@ -3116,7 +3162,9 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
     // those fields are edited later in task details.
     final String? teamId = TaskCreateScope.departmentTeamIdFor(
       profile,
-      activeTeamId: context.read<WorkspaceScopeNotifier>().activeDepartmentTeamId,
+      activeTeamId: context
+          .read<WorkspaceScopeNotifier>()
+          .activeDepartmentTeamId,
     );
     final taskId = await TaskRepository.createTask(
       title: _titleCtrl.text.trim(),
@@ -3125,9 +3173,13 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
       teamId: teamId,
       dueDate: _dueDate == null
           ? null
-          : AppTime.fromCairoToUtc(_dueDate!.year, _dueDate!.month,
-                  _dueDate!.day, _dueDate!.hour, _dueDate!.minute)
-              .toIso8601String(),
+          : AppTime.fromCairoToUtc(
+              _dueDate!.year,
+              _dueDate!.month,
+              _dueDate!.day,
+              _dueDate!.hour,
+              _dueDate!.minute,
+            ).toIso8601String(),
     );
 
     // Insert failed (RLS / schema / network). Do NOT report success — surface
@@ -3367,8 +3419,11 @@ class _CreateTaskSheetState extends State<_CreateTaskSheet> {
                 ),
                 InkWell(
                   onTap: () => setState(() => _links.removeAt(i)),
-                  child: Icon(Icons.close,
-                      size: 14, color: AppColors.onSurfaceVariant),
+                  child: Icon(
+                    Icons.close,
+                    size: 14,
+                    color: AppColors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

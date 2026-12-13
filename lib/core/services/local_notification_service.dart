@@ -129,9 +129,11 @@ class LocalNotificationService {
     }
 
     _initialized = true;
-    logDiag('LocalNotificationService init OK: initialized=true '
-        'platform=${Platform.isWindows ? "windows" : "other"} '
-        'winIcon=${winIcon ?? "null"}');
+    logDiag(
+      'LocalNotificationService init OK: initialized=true '
+      'platform=${Platform.isWindows ? "windows" : "other"} '
+      'winIcon=${winIcon ?? "null"}',
+    );
   }
 
   // ── Tap handler ──────────────────────────────────────────────────────────
@@ -228,8 +230,11 @@ class LocalNotificationService {
     }
     logDiag('show("$title") init=$_initialized web=$kIsWeb');
 
-    final alert =
-        NotificationAlertPayload(title: title, body: body, payload: payload);
+    final alert = NotificationAlertPayload(
+      title: title,
+      body: body,
+      payload: payload,
+    );
 
     if (kIsWeb) {
       // Web OS notifications can be blocked, so keep the in-app banner too.
@@ -239,7 +244,9 @@ class LocalNotificationService {
     }
     if (!_initialized) {
       // No native notification channel available → banner is the only alert.
-      logDiag('show("$title") NOT initialized → in-app banner only, no OS toast');
+      logDiag(
+        'show("$title") NOT initialized → in-app banner only, no OS toast',
+      );
       _alertController.add(alert);
       return;
     }

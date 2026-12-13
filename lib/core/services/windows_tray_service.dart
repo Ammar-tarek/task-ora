@@ -39,11 +39,13 @@ class WindowsTrayService with WindowListener, TrayListener {
       if (icon != null) await trayManager.setIcon(icon);
       await trayManager.setToolTip('TaskOra');
       await trayManager.setContextMenu(
-        Menu(items: [
-          MenuItem(key: 'show', label: 'Open TaskOra'),
-          MenuItem.separator(),
-          MenuItem(key: 'exit', label: 'Exit'),
-        ]),
+        Menu(
+          items: [
+            MenuItem(key: 'show', label: 'Open TaskOra'),
+            MenuItem.separator(),
+            MenuItem(key: 'exit', label: 'Exit'),
+          ],
+        ),
       );
     } catch (e) {
       debugPrint('[tray] setup failed: $e');

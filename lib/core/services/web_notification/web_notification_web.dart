@@ -8,7 +8,10 @@ extension type JSNotificationOptions._(JSObject _) implements JSObject {
 
 @JS('Notification')
 extension type JSNotification._(JSObject _) implements JSObject {
-  external factory JSNotification(JSString title, [JSNotificationOptions options]);
+  external factory JSNotification(
+    JSString title, [
+    JSNotificationOptions options,
+  ]);
   external static JSString get permission;
   external static JSPromise<JSString> requestPermission();
 }
@@ -27,20 +30,14 @@ void showWebNotification({required String title, required String body}) {
     if (perm == 'granted') {
       JSNotification(
         title.toJS,
-        JSNotificationOptions(
-          body: body.toJS,
-          icon: 'favicon.png'.toJS,
-        ),
+        JSNotificationOptions(body: body.toJS, icon: 'favicon.png'.toJS),
       );
     } else if (perm != 'denied') {
       JSNotification.requestPermission().toDart.then((value) {
         if (value.toDart == 'granted') {
           JSNotification(
             title.toJS,
-            JSNotificationOptions(
-              body: body.toJS,
-              icon: 'favicon.png'.toJS,
-            ),
+            JSNotificationOptions(body: body.toJS, icon: 'favicon.png'.toJS),
           );
         }
       });

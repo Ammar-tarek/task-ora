@@ -31,6 +31,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('after a change request the clock CONTINUES and Start stays '
+      'the original start', (tester) async {
+    final day1 = DateTime.utc(2026, 12, 3, 8);
+    var now = DateTime.utc(2026, 12, 4, 8, 10); // 10 min into round 2
+    await tester.pumpWidget(
+      _wrap(
+        WorkTimePanel(
+          status: 'in_progress',
+          rounds: [
+            TaskWorkSession(
+              round: 1,
+              startedAt: day1,
+              endedAt: day1.add(const Duration(hours: 1)),
+              endReason: 'submitted',
+            ),
+            TaskWorkSession(round: 2, startedAt: DateTime.utc(2026, 12, 4, 8)),
+          ],
+          clock: () => now,
+        ),
+      ),
+    );
+    // 1h (round 1) + 10 min (round 2), not restarted at 0.
+    expect(find.text('1:10:00'), findsOneWidget);
+    expect(
+      find.textContaining(TaskWorkSession.formatMoment(day1)),
+      findsWidgets,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('on hold → shows held round + previous rounds', (tester) async {
     await tester.pumpWidget(
       _wrap(

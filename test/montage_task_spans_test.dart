@@ -25,6 +25,8 @@ TaskModel _t(
   String id, {
   required String status,
   String? started,
+  String? due,
+  String? startDate,
   List<TaskAssignee> assignees = const [],
 }) => TaskModel(
   id: id,
@@ -35,6 +37,8 @@ TaskModel _t(
   completionPercentage: 0,
   createdAt: '2026-11-01T08:00:00Z',
   startedAt: started,
+  dueDate: due,
+  startDate: startDate,
   assignees: assignees,
 );
 
@@ -43,11 +47,47 @@ final _now = DateTime(2026, 12, 1, 12);
 
 void main() {
   group('MontageTaskSpan.fromTasks', () {
-    test('never-started task has no bar', () {
-      final spans = MontageTaskSpan.fromTasks([
-        _t('a', status: 'not_started', assignees: [_a('e1')]),
-      ], now: _now);
-      expect(spans, isEmpty);
+    test(
+      'new task (not started) → black "not started" bar created → today',
+      () {
+        final s = MontageTaskSpan.fromTasks([
+          _t('a', status: 'not_started', assignees: [_a('e1')]),
+        ], now: _now).single;
+        expect(s.notStarted, isTrue);
+        expect(s.employeeId, 'e1');
+        expect(s.startDay, DateTime(2026, 11, 1));
+        expect(s.endDay, DateTime(2026, 12, 1));
+        expect(s.isOpen, isTrue);
+      },
+    );
+
+    test('not-started bar runs start date → due date; unassigned gets one', () {
+      final s = MontageTaskSpan.fromTasks([
+        _t(
+          'a',
+          status: 'not_started',
+          startDate: '2026-12-03T08:00:00Z',
+          due: '2026-12-06',
+        ),
+      ], now: _now).single;
+      expect(s.notStarted, isTrue);
+      expect(s.employeeId, '');
+      expect(s.employeeName, 'Unassigned');
+      expect(s.startDay, DateTime(2026, 12, 3));
+      expect(s.endDay, DateTime(2026, 12, 6));
+      expect(s.isOpen, isFalse);
+    });
+
+    test('once started the bar is a normal coloured work bar', () {
+      final s = MontageTaskSpan.fromTasks([
+        _t(
+          'a',
+          status: 'in_progress',
+          started: '2026-11-30T09:00:00Z',
+          assignees: [_a('e1')],
+        ),
+      ], now: _now).single;
+      expect(s.notStarted, isFalse);
     });
 
     test('in progress, not submitted → open bar from start to today', () {
@@ -110,7 +150,8 @@ void main() {
       expect(s.isOpen, isTrue);
     });
 
-    test('one bar per active employee; rejected / pending get none', () {
+    test('one bar per active employee; rejected gets none (pending counts — '
+        'Montage has no accept step)', () {
       final spans = MontageTaskSpan.fromTasks([
         _t(
           'a',
@@ -125,7 +166,7 @@ void main() {
           ],
         ),
       ], now: _now);
-      expect(spans.map((s) => s.employeeId).toSet(), {'e1', 'e2', 'e5'});
+      expect(spans.map((s) => s.employeeId).toSet(), {'e1', 'e2', 'e4', 'e5'});
       final e1 = spans.firstWhere((s) => s.employeeId == 'e1');
       expect(e1.endDay, DateTime(2026, 11, 27));
       expect(e1.isOpen, isFalse);
@@ -247,6 +288,48 @@ void main() {
       expect(second.endDay, DateTime(2026, 12, 6)); // running → today
       expect(second.isOpen, isTrue);
       expect(first.id, isNot(second.id)); // distinct calendar items
+    });
+
+    test('change request → Start Work Again CONTINUES the same bar '
+        '(start unchanged); a later hold still splits', () {
+      final task = _t(
+        'reel',
+        status: 'in_progress',
+        started: '2026-12-01T08:00:00Z',
+        assignees: [_a('e1', assigned: '2026-12-01T07:00:00Z')],
+      );
+      final rounds = {
+        'reel': [
+          // Submitted day 2 → changes requested → restarted day 4.
+          TaskWorkSession(
+            round: 1,
+            startedAt: d(1),
+            endedAt: d(2),
+            endReason: 'submitted',
+          ),
+          TaskWorkSession(
+            round: 2,
+            startedAt: d(4),
+            endedAt: d(5),
+            endReason: 'on_hold',
+          ),
+          TaskWorkSession(round: 3, startedAt: d(7)),
+        ],
+      };
+      final spans = montageSpansFromRounds(
+        [task],
+        rounds,
+        now: DateTime(2026, 12, 8, 12),
+      )..sort((a, b) => a.startDay.compareTo(b.startDay));
+      expect(spans.length, 2);
+      // Rounds 1+2 = one continuous bar from the ORIGINAL start.
+      expect(spans[0].startDay, DateTime(2026, 12, 1));
+      expect(spans[0].endDay, DateTime(2026, 12, 5));
+      expect(spans[0].round, 1);
+      expect(spans[0].endedOnHold, isTrue);
+      // Resumed after the hold → new bar.
+      expect(spans[1].startDay, DateTime(2026, 12, 7));
+      expect(spans[1].isOpen, isTrue);
     });
 
     test('tasks without rounds fall back to the single-bar rule', () {

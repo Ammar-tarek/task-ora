@@ -76,7 +76,13 @@ class MontageTaskTable extends StatefulWidget {
     this.onMove,
     this.onDelete,
     this.movedLabelFor,
+    this.groupBy,
   });
+
+  /// Section choice pushed from outside (e.g. the board's admin "Sort:
+  /// Employee"). When it changes, the table switches to it; the toolbar's own
+  /// Group button still works.
+  final MontageGroupBy? groupBy;
 
   /// "Moved to …" / "From …" label for tasks transferred between departments
   /// (null = not moved). Moved main tasks get their own "Moved tasks" group.
@@ -119,7 +125,8 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
   Map<String, double> _widths = montageColumnWidths(0);
 
   /// Toolbar choices: sections (classification / employee) and their order.
-  MontageGroupBy _groupBy = MontageGroupBy.classification;
+  late MontageGroupBy _groupBy =
+      widget.groupBy ?? MontageGroupBy.classification;
   MontageSortBy _sortBy = MontageSortBy.manual;
 
   /// Group key for main tasks transferred in from / out to another department.
@@ -153,6 +160,10 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
   @override
   void didUpdateWidget(covariant MontageTaskTable old) {
     super.didUpdateWidget(old);
+    if (widget.groupBy != null && widget.groupBy != old.groupBy) {
+      _groupBy = widget.groupBy!;
+      _collapsedGroups.clear();
+    }
     // Drop expanded ids for tasks that no longer exist, so a reload can't leave
     // stale ids behind. Keeps the user's open/closed choices otherwise.
     final ids = widget.tasks.map((t) => t.id).toSet();
@@ -672,8 +683,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
   }
 
   /// Every active (not rejected) assignee, lead first: "Mahmoud +1" with
-  /// overlapping avatars; hover/long-press lists everyone and who is still
-  /// pending. Previously only the FIRST row's name was shown, so a person added
+  /// overlapping avatars; hover/long-press lists everyone. Previously only the FIRST row's name was shown, so a person added
   /// later (e.g. cascaded from the main task) never appeared in the table.
   Widget _assigneeCell(TaskModel t) {
     final active = t.assignees.where((a) => a.response != 'rejected').toList()
@@ -685,11 +695,8 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
     final label = active.length == 1 ? first : '$first +${active.length - 1}';
     final shown = active.take(3).toList();
     return Tooltip(
-      message: active
-          .map(
-            (a) => a.isPendingResponse ? '${a.fullName} (pending)' : a.fullName,
-          )
-          .join('\n'),
+      // Montage has no accept/reject step, so nobody is shown as "pending".
+      message: active.map((a) => a.fullName).join('\n'),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -701,10 +708,7 @@ class _MontageTaskTableState extends State<MontageTaskTable> {
                 for (var i = 0; i < shown.length; i++)
                   Positioned(
                     left: i * 12.0,
-                    child: Opacity(
-                      opacity: shown[i].isPendingResponse ? 0.55 : 1,
-                      child: TAvatar(name: shown[i].fullName, size: 20),
-                    ),
+                    child: TAvatar(name: shown[i].fullName, size: 20),
                   ),
               ],
             ),

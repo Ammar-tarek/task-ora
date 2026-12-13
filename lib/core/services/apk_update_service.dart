@@ -24,7 +24,8 @@ class ApkUpdateService {
   static Future<void> checkForUpdates(
     BuildContext context, {
     bool isManual = false,
-    bool showNoUpdateToast = false, // Backwards compatibility: treated as isManual
+    bool showNoUpdateToast =
+        false, // Backwards compatibility: treated as isManual
     bool forceDialog = false,
   }) async {
     // Android-only: in-app APK update (download + install) is a Play/sideload
@@ -38,9 +39,12 @@ class ApkUpdateService {
     BuildContext? loadingDialogContext;
 
     if (manual && context.mounted) {
-      _showLoadingDialog(context, onCreated: (dialogCtx) {
-        loadingDialogContext = dialogCtx;
-      });
+      _showLoadingDialog(
+        context,
+        onCreated: (dialogCtx) {
+          loadingDialogContext = dialogCtx;
+        },
+      );
     }
 
     void dismissLoadingDialog() {
@@ -58,22 +62,24 @@ class ApkUpdateService {
 
       // 1. Fetch latest release directly from GitHub Releases API
       try {
-        final response = await http.get(
-          Uri.parse(
-              'https://api.github.com/repos/Ammar-tarek/task-ora/releases/latest'),
-          headers: {
-            'Accept': 'application/vnd.github.v3+json',
-            'User-Agent': 'TaskOra-App',
-          },
-        ).timeout(const Duration(seconds: 5));
+        final response = await http
+            .get(
+              Uri.parse(
+                'https://api.github.com/repos/Ammar-tarek/task-ora/releases/latest',
+              ),
+              headers: {
+                'Accept': 'application/vnd.github.v3+json',
+                'User-Agent': 'TaskOra-App',
+              },
+            )
+            .timeout(const Duration(seconds: 5));
 
         if (response.statusCode == 200) {
           final ghData = jsonDecode(response.body) as Map<String, dynamic>;
           final rawTag = (ghData['tag_name'] as String? ?? '').trim();
-          final tagName =
-              rawTag.startsWith('v') ? rawTag.substring(1) : rawTag;
-          final body = ghData['body'] as String? ??
-              'New version available on GitHub.';
+          final tagName = rawTag.startsWith('v') ? rawTag.substring(1) : rawTag;
+          final body =
+              ghData['body'] as String? ?? 'New version available on GitHub.';
           final assets = (ghData['assets'] as List?) ?? [];
 
           String downloadUrl = '';
@@ -141,9 +147,11 @@ class ApkUpdateService {
           data['min_required_version'] as String? ?? '1.0.0';
       final downloadUrl = data['download_url'] as String? ?? '';
       final fileSize = (data['file_size'] as num? ?? 0).toInt();
-      final releaseNotes = data['release_notes'] as String? ??
+      final releaseNotes =
+          data['release_notes'] as String? ??
           'Performance improvements and bug fixes.';
-      final isMandatory = (data['is_mandatory'] as bool? ?? false) ||
+      final isMandatory =
+          (data['is_mandatory'] as bool? ?? false) ||
           _isNewerVersion(currentVersion, minRequiredVersion);
 
       final hasNewVersion = _isNewerVersion(currentVersion, latestVersion);
@@ -222,8 +230,9 @@ class ApkUpdateService {
           canPop: false,
           child: AlertDialog(
             backgroundColor: AppColors.surfaceContainerLowest,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
             content: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
@@ -267,8 +276,9 @@ class ApkUpdateService {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceContainerLowest,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -293,8 +303,10 @@ class ApkUpdateService {
               ),
               const SizedBox(height: 16),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(12),
@@ -367,8 +379,10 @@ class ApkUpdateService {
                 ),
               ),
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text(
+                'OK',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         );
@@ -386,8 +400,9 @@ class ApkUpdateService {
       builder: (ctx) {
         return AlertDialog(
           backgroundColor: AppColors.surfaceContainerLowest,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -442,8 +457,10 @@ class ApkUpdateService {
                 Navigator.pop(ctx);
                 onRetry();
               },
-              child: const Text('Retry',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              child: const Text(
+                'Retry',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         );
@@ -497,16 +514,25 @@ class ApkUpdateService {
                   );
 
                   FileDownloader().configureNotification(
-                    running: TaskNotification('Updating Task Ora',
-                        'Downloading version $latestVersion…'),
-                    complete: TaskNotification('Update Downloaded',
-                        'Tap to install version $latestVersion'),
+                    running: TaskNotification(
+                      'Updating Task Ora',
+                      'Downloading version $latestVersion…',
+                    ),
+                    complete: TaskNotification(
+                      'Update Downloaded',
+                      'Tap to install version $latestVersion',
+                    ),
                     error: const TaskNotification(
-                        'Update Failed', 'Could not download the update.'),
+                      'Update Failed',
+                      'Could not download the update.',
+                    ),
                   );
 
-                  final updateSubscription = FileDownloader().updates.listen((update) {
-                    if (update is TaskProgressUpdate && update.task.taskId == task.taskId) {
+                  final updateSubscription = FileDownloader().updates.listen((
+                    update,
+                  ) {
+                    if (update is TaskProgressUpdate &&
+                        update.task.taskId == task.taskId) {
                       if (context.mounted && downloading) {
                         setState(() {
                           if (update.progress >= 0) {
@@ -583,22 +609,19 @@ class ApkUpdateService {
                       await file.parent.create(recursive: true);
                       final sink = file.openWrite();
 
-                      await response.stream.listen(
-                        (chunk) {
-                          received += chunk.length;
-                          sink.add(chunk);
-                          if (context.mounted && downloading) {
-                            setState(() {
-                              if (total > 0) {
-                                progress = (received / total).clamp(0.01, 1.0);
-                              } else {
-                                progress = (progress + 0.02).clamp(0.01, 0.95);
-                              }
-                            });
-                          }
-                        },
-                        cancelOnError: true,
-                      ).asFuture();
+                      await response.stream.listen((chunk) {
+                        received += chunk.length;
+                        sink.add(chunk);
+                        if (context.mounted && downloading) {
+                          setState(() {
+                            if (total > 0) {
+                              progress = (received / total).clamp(0.01, 1.0);
+                            } else {
+                              progress = (progress + 0.02).clamp(0.01, 0.95);
+                            }
+                          });
+                        }
+                      }, cancelOnError: true).asFuture();
 
                       await sink.flush();
                       await sink.close();
@@ -825,7 +848,9 @@ class ApkUpdateService {
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.surfaceContainerLow,
                           borderRadius: BorderRadius.circular(12),
@@ -888,12 +913,16 @@ class ApkUpdateService {
                             color: AppColors.error.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                                color: AppColors.error.withValues(alpha: 0.3)),
+                              color: AppColors.error.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.warning_amber_rounded,
-                                  color: AppColors.error, size: 18),
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                color: AppColors.error,
+                                size: 18,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -945,7 +974,8 @@ class ApkUpdateService {
               return AlertDialog(
                 backgroundColor: AppColors.surfaceContainerLowest,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20)),
+                  borderRadius: BorderRadius.circular(20),
+                ),
                 title: titleWidget,
                 content: content,
                 actions: actions,
@@ -972,19 +1002,20 @@ class ApkUpdateService {
       children: [
         Text(
           "What's New",
-          style:
-              AppTextStyles.labelMd.copyWith(fontWeight: FontWeight.bold),
+          style: AppTextStyles.labelMd.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         ...lines.map((line) {
-          final text =
-              line.startsWith('•') || line.startsWith('-') ? line : '• $line';
+          final text = line.startsWith('•') || line.startsWith('-')
+              ? line
+              : '• $line';
           return Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text(
               text,
-              style: AppTextStyles.bodySm
-                  .copyWith(color: AppColors.onSurfaceVariant),
+              style: AppTextStyles.bodySm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
             ),
           );
         }),
@@ -1015,4 +1046,3 @@ class ApkUpdateService {
     } catch (_) {}
   }
 }
-

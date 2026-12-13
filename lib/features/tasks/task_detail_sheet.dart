@@ -35,6 +35,25 @@ import 'montage/task_tree.dart' show canNestUnder, kMaxTaskDepth;
 import 'montage/montage_task_actions.dart' show showCreateMontageTaskDialog;
 import 'montage/montage_links.dart' show MontageLinksSection;
 
+/// Reason prefix marking a Montage "Client Request Changes" (stored in the
+/// normal review reason, so no schema change is needed).
+const String kClientChangesPrefix = 'Client requested changes: ';
+
+/// Montage: "Client Approve" is available only after the admin/manager
+/// approved the work.
+bool montageClientDecisionOpen(String status) => status == 'completed';
+
+/// Montage: an admin/manager can log a CLIENT change request at any stage that
+/// has work to send back (needs PROPOSED_client_changes_any_stage.sql for the
+/// stages other than Pending Review / Completed).
+bool montageClientChangesOpen(String status) => const {
+  'in_progress',
+  'on_hold',
+  'employee_done',
+  'completed',
+  'client_approved',
+}.contains(status);
+
 class TaskDetailSheet extends StatefulWidget {
   final String taskId;
   final VoidCallback? onUpdated;
@@ -80,6 +99,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   String _priority = 'medium';
   String _status = 'not_started';
   DateTime? _dueDate;
+  // Montage: planned start (admin/manager). With the due date it places the
+  // black "not started" bar on the calendar until the employee starts work.
+  DateTime? _startDate;
   double _progress = 0.0;
   List<String> _selectedAssigneeIds = [];
   bool _commentIsInternal = true;
@@ -175,6 +197,10 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           ? DateTime.tryParse(task.dueDate!)
           : null;
       _dueDate = parsedDue != null ? AppTime.cairo(parsedDue) : null;
+      final parsedStart = task.startDate != null
+          ? DateTime.tryParse(task.startDate!)
+          : null;
+      _startDate = parsedStart != null ? AppTime.cairo(parsedStart) : null;
       _progress = task.completionPercentage.toDouble();
       _selectedAssigneeIds = task.assignees.map((a) => a.profileId).toList();
       _clientId = task.clientId;
@@ -359,6 +385,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       return;
     }
     setState(() => _saving = true);
+    if (_isMontageTask &&
+        _startDate != null &&
+        _dueDate != null &&
+        _startDate!.isAfter(_dueDate!)) {
+      setState(() => _saving = false);
+      _showSnack('Start date must be before the due date', isError: true);
+      return;
+    }
     try {
       final costVal = double.tryParse(_costCtrl.text.trim());
       final currentUid = context.read<AuthNotifier>().profile!.id;
@@ -389,6 +423,16 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
         hiddenFromClient: _hiddenFromClient,
         editedBy: currentUid,
         editSummary: 'Task details updated',
+        setStartDate: _isMontageTask,
+        startDate: _startDate == null
+            ? null
+            : AppTime.fromCairoToUtc(
+                _startDate!.year,
+                _startDate!.month,
+                _startDate!.day,
+                _startDate!.hour,
+                _startDate!.minute,
+              ).toIso8601String(),
       );
 
       await TaskRepository.updateTaskAssignees(
@@ -611,7 +655,11 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     ),
     child: Row(
       children: [
-        Icon(Icons.pause_circle_filled, size: 20, color: AppColors.statusMedium),
+        Icon(
+          Icons.pause_circle_filled,
+          size: 20,
+          color: AppColors.statusMedium,
+        ),
         const SizedBox(width: 10),
         Expanded(child: Text(text, style: AppTextStyles.bodySm)),
       ],
@@ -657,20 +705,24 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   }
 
   /// Manager/admin returns an employee-done task for changes (reason required).
-  Future<void> _requestChanges() async {
+  /// [fromClient]: Montage — the CLIENT asked for changes after the admin
+  /// approved; same flow (employee gets "Start Work Again"), reason tagged.
+  Future<void> _requestChanges({bool fromClient = false}) async {
     final reasonCtrl = TextEditingController();
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceContainerLowest,
-        title: const Text('Request Changes'),
+        title: Text(fromClient ? 'Client Request Changes' : 'Request Changes'),
         content: TextField(
           controller: reasonCtrl,
           autofocus: true,
           maxLines: 3,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Reason *',
-            hintText: 'What needs to change before approval?',
+            hintText: fromClient
+                ? 'What does the client want changed?'
+                : 'What needs to change before approval?',
           ),
         ),
         actions: [
@@ -699,13 +751,17 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       final err = await TaskRepository.reviewTask(
         widget.taskId,
         approved: false,
-        reason: reason,
+        reason: fromClient ? '$kClientChangesPrefix$reason' : reason,
       );
       if (err != null) {
         _showSnack(err, isError: true);
         return;
       }
-      _showSnack('Sent back for changes');
+      _showSnack(
+        fromClient
+            ? 'Client changes sent to the team'
+            : 'Sent back for changes',
+      );
       widget.onUpdated?.call();
       if (mounted) Navigator.pop(context);
     } finally {
@@ -1200,7 +1256,8 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   List<Widget> _assignmentBanner() {
     final a = _myAssignment;
     if (a == null) return const [];
-    if (a.response == 'pending') {
+    // Montage has no accept/reject step: assigned = ready to start.
+    if (a.response == 'pending' && !_isMontageTask) {
       return [
         _banner(
           AppColors.statusInProgress,
@@ -1263,7 +1320,16 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
       return const [];
     }
     final color = isChanges ? AppColors.error : AppColors.statusDone;
-    final title = isChanges ? 'Changes requested' : 'Approved';
+    final reason = _reviewReason ?? '';
+    final fromClient = isChanges && reason.startsWith(kClientChangesPrefix);
+    final shownReason = fromClient
+        ? reason.substring(kClientChangesPrefix.length)
+        : reason;
+    final title = !isChanges
+        ? 'Approved'
+        : fromClient
+        ? 'Client requested changes'
+        : 'Changes requested';
     final who = _reviewerName != null ? ' by $_reviewerName' : '';
     return [
       Container(
@@ -1292,9 +1358,9 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 ),
               ],
             ),
-            if (isChanges && (_reviewReason ?? '').trim().isNotEmpty) ...[
+            if (isChanges && shownReason.trim().isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(_reviewReason!, style: AppTextStyles.bodySm),
+              Text(shownReason, style: AppTextStyles.bodySm),
             ],
           ],
         ),
@@ -1554,24 +1620,56 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
   }
 
   // ── Montage client approval (global admin or Montage manager) ─────────────
-  bool _canMontageClientApprove() {
+  bool get _clientRoleOk {
     final p = _perms.profile;
-    final roleOk = p.isAdmin || p.isSuperAdmin || p.isManager;
-    return roleOk && _task != null && _task!.status != 'client_approved';
+    return (p.isAdmin || p.isSuperAdmin || p.isManager) &&
+        _task != null &&
+        !_senderReadOnly;
   }
 
+  /// Client Approve: only once the admin/manager approved (Completed).
+  bool get _canClientApprove =>
+      _clientRoleOk && montageClientDecisionOpen(_task!.status);
+
+  /// Client Request Changes: any stage with work to send back.
+  bool get _canClientChanges =>
+      _clientRoleOk && montageClientChangesOpen(_task!.status);
+
+  bool _canMontageClientApprove() => _canClientApprove || _canClientChanges;
+
   Widget _montageClientApproveButton() {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        icon: const Icon(Icons.verified_outlined, size: 18),
-        label: const Text('Client Approve'),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.statusDone,
-          foregroundColor: Colors.white,
-        ),
-        onPressed: _approving ? null : _montageClientApprove,
-      ),
+    final busy = _approving || _reviewing;
+    return Row(
+      children: [
+        if (_canClientApprove) ...[
+          Expanded(
+            child: ElevatedButton.icon(
+              icon: const Icon(Icons.verified_outlined, size: 18),
+              label: const Text('Client Approve'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.statusDone,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: busy ? null : _montageClientApprove,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        if (_canClientChanges)
+          Expanded(
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.feedback_outlined, size: 18),
+              label: const Text('Client Request Changes'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.statusHigh,
+                side: const BorderSide(color: AppColors.statusHigh),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: busy ? null : () => _requestChanges(fromClient: true),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1871,8 +1969,20 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
           ],
         ],
 
+        // Montage: planned START (with the due date = the calendar bar while
+        // nobody has started work yet).
+        if (_isMontageTask) ...[
+          _SectionLabel('START DATE'),
+          const SizedBox(height: 8),
+          _DatePickerRow(
+            date: _startDate,
+            onPick: (d) => setState(() => _startDate = d),
+          ),
+          const SizedBox(height: 18),
+        ],
+
         // Due date
-        _SectionLabel('DUE DATE'),
+        _SectionLabel(_isMontageTask ? 'DUE DATE (END)' : 'DUE DATE'),
         const SizedBox(height: 8),
         _DatePickerRow(
           date: _dueDate,
@@ -2493,7 +2603,8 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
     // Employee — assignment response + workflow actions + save deadline.
     if (!_perms.canEditFull) {
       final a = _myAssignment;
-      final pending = a?.response == 'pending';
+      // Montage skips the accept/reject step (assigned = ready to start).
+      final pending = a?.response == 'pending' && !_isMontageTask;
       final s = _task?.status ?? '';
       // This employee already submitted their part — waiting on teammates.
       final mineSubmitted = a?.submittedAt != null;

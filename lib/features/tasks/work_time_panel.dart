@@ -134,6 +134,9 @@ class _WorkTimePanelState extends State<WorkTimePanel> {
         ? rounds.sublist(1)
         : const <TaskWorkSession>[];
     final total = TaskWorkSession.totalAt(widget.rounds, now);
+    // The task's ORIGINAL start: a change request continues the same work,
+    // so "Start" never moves to the restart time (rounds stay in history).
+    final first = rounds.isEmpty ? null : rounds.last;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,11 +193,13 @@ class _WorkTimePanelState extends State<WorkTimePanel> {
               ),
               if (current != null) ...[
                 const SizedBox(height: 10),
-                // Big stopwatch while working; final length otherwise.
+                // Big stopwatch while working; final length otherwise. Counts
+                // ALL rounds, so after a change request it continues from the
+                // time already worked instead of restarting at 0.
                 Text(
                   current.isOpen
-                      ? TaskWorkSession.formatClock(current.durationAt(now))
-                      : TaskWorkSession.formatDuration(current.durationAt(now)),
+                      ? TaskWorkSession.formatClock(total)
+                      : TaskWorkSession.formatDuration(total),
                   style: AppTextStyles.dataLg.copyWith(
                     fontSize: current.isOpen ? 30 : 22,
                     color: current.isOpen ? st.color : AppColors.onSurface,
@@ -205,9 +210,9 @@ class _WorkTimePanelState extends State<WorkTimePanel> {
                 _row(
                   Icons.play_circle_outline,
                   'Start',
-                  '${current.startIsEstimated ? '≈ ' : ''}'
-                      '${TaskWorkSession.formatMoment(current.startedAt)}',
-                  current.startedByName,
+                  '${first!.startIsEstimated ? '≈ ' : ''}'
+                      '${TaskWorkSession.formatMoment(first.startedAt)}',
+                  first.startedByName,
                 ),
                 const SizedBox(height: 4),
                 _row(
@@ -232,7 +237,7 @@ class _WorkTimePanelState extends State<WorkTimePanel> {
                       ),
                     ),
                   ),
-                if (current.startIsEstimated)
+                if (first.startIsEstimated)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(

@@ -1,7 +1,8 @@
 // lib/features/calendar/montage_task_spans.dart
 // Montage-only calendar: each STARTED task is drawn as a bar per assigned
 // employee, from the day work started ("Start work") to the day that employee
-// submitted for review — or to today while the work is still open.
+// submitted for review — or to today while the work is still open. A new task
+// nobody started yet is a BLACK bar until work starts.
 //
 // Pure logic only (no Flutter widgets / Supabase) so it is unit-testable:
 //   • MontageTaskSpan.fromTasks  → spans from TaskModel rows
@@ -53,6 +54,11 @@ class MontageTaskSpan {
   /// The round ended because the task was put on hold.
   final bool endedOnHold;
 
+  /// New task nobody has started yet: drawn as a BLACK bar (start/created day
+  /// → due date, or → today when there is no due date). It turns into the
+  /// employee's colour the moment they press Start Work.
+  final bool notStarted;
+
   const MontageTaskSpan({
     required this.taskId,
     required this.title,
@@ -64,6 +70,7 @@ class MontageTaskSpan {
     required this.isOpen,
     this.round,
     this.endedOnHold = false,
+    this.notStarted = false,
   });
 
   /// Stable id for one (task, employee, round) bar.
@@ -81,8 +88,10 @@ class MontageTaskSpan {
   /// Build every bar for [tasks]. [now] is injectable for tests.
   ///
   /// Rules:
-  ///  • a task without started_at (never started) produces no bar;
-  ///  • one bar per assignee who has not rejected / is not still pending;
+  ///  • a never-started task (not_started, no started_at) gets a BLACK
+  ///    "not started" bar per assignee (or one "Unassigned" bar), see
+  ///    [notStarted];
+  ///  • one bar per assignee who has not rejected the task;
   ///  • start = the later of the task start and when this employee was assigned;
   ///  • end   = this employee's live submitted_at; else, if the task is in review
   ///            or done, their recorded finished_at; else the work is open → today.
@@ -95,10 +104,13 @@ class MontageTaskSpan {
     for (final t in tasks) {
       if (t.isArchived) continue;
       final taskStart = _cairoDate(t.startedAt);
-      if (taskStart == null) continue;
+      if (taskStart == null) {
+        if (t.status == 'not_started') out.addAll(_notStartedBars(t, today));
+        continue;
+      }
       final closed = kClosedTaskStatuses.contains(t.status);
       for (final a in t.assignees) {
-        if (a.response == 'rejected' || a.response == 'pending') continue;
+        if (a.response == 'rejected') continue;
         if (a.profileId.isEmpty) continue;
 
         final assigned = _cairoDate(a.assignedAt);
@@ -149,6 +161,63 @@ class MontageTaskSpan {
   }
 }
 
+/// BLACK bars for a task nobody started yet: from its start date (or the day
+/// it was created) to its due date — or to today when it has none.
+List<MontageTaskSpan> _notStartedBars(TaskModel t, DateTime today) {
+  final start = _cairoDate(t.startDate) ?? _cairoDate(t.createdAt) ?? today;
+  final due = _cairoDate(t.dueDate);
+  var end = due ?? today;
+  if (end.isBefore(start)) end = start;
+  final people = [
+    for (final a in t.assignees)
+      if (a.response != 'rejected' && a.profileId.isNotEmpty)
+        (a.profileId, a.fullName),
+  ];
+  if (people.isEmpty) people.add(('', 'Unassigned'));
+  return [
+    for (final (id, name) in people)
+      MontageTaskSpan(
+        taskId: t.id,
+        title: t.title,
+        status: t.status,
+        employeeId: id,
+        employeeName: name,
+        startDay: start,
+        endDay: end,
+        isOpen: due == null,
+        notStarted: true,
+      ),
+  ];
+}
+
+/// One employee's round bars (ascending) → calendar bars. A change request
+/// (admin or client) CONTINUES the same work: the next round extends the bar
+/// from its original start. Only a HOLD splits it (held bar stays, resume
+/// starts a new bar).
+List<MontageTaskSpan> mergeContinuedRounds(List<MontageTaskSpan> bars) {
+  final out = <MontageTaskSpan>[];
+  for (final b in bars) {
+    final prev = out.isEmpty ? null : out.last;
+    if (prev == null || prev.endedOnHold) {
+      out.add(b);
+      continue;
+    }
+    out[out.length - 1] = MontageTaskSpan(
+      taskId: prev.taskId,
+      title: prev.title,
+      status: prev.status,
+      employeeId: prev.employeeId,
+      employeeName: prev.employeeName,
+      startDay: b.startDay.isBefore(prev.startDay) ? b.startDay : prev.startDay,
+      endDay: b.endDay.isAfter(prev.endDay) ? b.endDay : prev.endDay,
+      isOpen: b.isOpen,
+      round: prev.round, // keeps the bar id stable
+      endedOnHold: b.endedOnHold,
+    );
+  }
+  return out;
+}
+
 /// Bars from the task's WORK ROUNDS (task_work_sessions): one bar per round per
 /// active assignee, so a hold shows as a gap — e.g. day 1–2 worked, held on
 /// day 3, resumed day 4 → two bars (day 1–3 and day 4 → today). Tasks with no
@@ -170,10 +239,12 @@ List<MontageTaskSpan> montageSpansFromRounds(
       continue;
     }
     for (final a in t.assignees) {
-      if (a.response == 'rejected' || a.response == 'pending') continue;
+      if (a.response == 'rejected') continue;
       if (a.profileId.isEmpty) continue;
       final assigned = _cairoDate(a.assignedAt);
-      for (final r in rounds) {
+      final mine = <MontageTaskSpan>[];
+      final ordered = [...rounds]..sort((x, y) => x.round.compareTo(y.round));
+      for (final r in ordered) {
         final roundStart = _dateOnly(AppTime.cairo(r.startedAt));
         final roundEnd = r.endedAt == null
             ? today
@@ -188,7 +259,7 @@ List<MontageTaskSpan> montageSpansFromRounds(
             : roundStart;
         var end = roundEnd;
         if (end.isBefore(start)) end = start;
-        out.add(
+        mine.add(
           MontageTaskSpan(
             taskId: t.id,
             title: t.title,
@@ -203,6 +274,7 @@ List<MontageTaskSpan> montageSpansFromRounds(
           ),
         );
       }
+      out.addAll(mergeContinuedRounds(mine));
     }
   }
   out.addAll(MontageTaskSpan.fromTasks(legacy, now: now));

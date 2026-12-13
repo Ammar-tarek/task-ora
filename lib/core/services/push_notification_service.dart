@@ -60,15 +60,20 @@ class PushNotificationService {
         options: DefaultFirebaseOptions.currentPlatform,
       );
 
-      final isSupported =
-          kIsWeb ? await FirebaseMessaging.instance.isSupported() : true;
+      final isSupported = kIsWeb
+          ? await FirebaseMessaging.instance.isSupported()
+          : true;
       if (!isSupported) {
-        debugPrint('[FCM] Web Push is not supported in this browser environment.');
+        debugPrint(
+          '[FCM] Web Push is not supported in this browser environment.',
+        );
         return;
       }
 
       if (!kIsWeb) {
-        FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+        FirebaseMessaging.onBackgroundMessage(
+          _firebaseMessagingBackgroundHandler,
+        );
       }
 
       final messaging = FirebaseMessaging.instance;
@@ -127,8 +132,8 @@ class PushNotificationService {
       });
 
       // ── Cold start: app launched from terminated by tapping a push ───────
-      final initialMessage =
-          await FirebaseMessaging.instance.getInitialMessage();
+      final initialMessage = await FirebaseMessaging.instance
+          .getInitialMessage();
       if (initialMessage != null) {
         final data = initialMessage.data;
         // Defer until the first frame so the router/widget tree exists.
@@ -151,8 +156,9 @@ class PushNotificationService {
   Future<NotificationSettings?> requestNotificationPermission() async {
     try {
       if (!_initialized) await init();
-      final isSupported =
-          kIsWeb ? await FirebaseMessaging.instance.isSupported() : true;
+      final isSupported = kIsWeb
+          ? await FirebaseMessaging.instance.isSupported()
+          : true;
       if (!isSupported) return null;
 
       final settings = await FirebaseMessaging.instance.requestPermission(
@@ -164,7 +170,8 @@ class PushNotificationService {
 
       if (_currentUserId != null &&
           (settings.authorizationStatus == AuthorizationStatus.authorized ||
-              settings.authorizationStatus == AuthorizationStatus.provisional)) {
+              settings.authorizationStatus ==
+                  AuthorizationStatus.provisional)) {
         final token = await FirebaseMessaging.instance.getToken(
           vapidKey: kIsWeb ? _webVapidKey : null,
         );
@@ -187,8 +194,9 @@ class PushNotificationService {
     try {
       if (!_initialized) await init();
 
-      final isSupported =
-          kIsWeb ? await FirebaseMessaging.instance.isSupported() : true;
+      final isSupported = kIsWeb
+          ? await FirebaseMessaging.instance.isSupported()
+          : true;
       if (!isSupported) return;
 
       final messaging = FirebaseMessaging.instance;
