@@ -218,6 +218,17 @@ String _fmtDate(DateTime d) =>
 enum _CalView { month, week, day }
 
 // ── Screen ─────────────────────────────────────────────────────────────────────
+/// Montage task bars to show: one employee's bars (null = everyone), optionally
+/// without the bars of tasks nobody is assigned to (empty employee id).
+List<CalEvent> montageVisibleEvents(
+  List<CalEvent> events, {
+  String? employeeId,
+  bool hideUnassigned = false,
+}) => events
+    .where((e) => employeeId == null || e.employeeId == employeeId)
+    .where((e) => !hideUnassigned || e.employeeId != '')
+    .toList();
+
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
   @override
@@ -262,6 +273,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   // are not loaded there. Every other department is unchanged.
   bool _montage = false;
   String? _employeeFilter; // null = all employees
+  bool _hideUnassigned = false; // hide bars of tasks nobody is assigned to
 
   // Load bookkeeping. Scope changes can fire several loads back to back; each
   // gets a sequence number and only the NEWEST may update the screen, so a
@@ -338,8 +350,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// RLS at fetch time, so no client-side security filtering happens here.
   /// In Montage mode the employee filter narrows the task bars.
   List<CalEvent> get _displayEvents {
-    if (!_montage || _employeeFilter == null) return _events;
-    return _events.where((e) => e.employeeId == _employeeFilter).toList();
+    if (!_montage) return _events;
+    return montageVisibleEvents(
+      _events,
+      employeeId: _employeeFilter,
+      hideUnassigned: _hideUnassigned,
+    );
   }
 
   /// True when the active workspace is the Montage department (any role
@@ -668,7 +684,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// Montage: employee chips — colour key AND filter. "All" + one chip per
   /// employee who has a bar, each with how many bars they have in this month.
   Widget _buildEmployeeFilter() {
-    final ids = _employeeNames.keys.toList()
+    final hasUnassigned = _employeeNames.containsKey('');
+    final base = montageVisibleEvents(_events, hideUnassigned: _hideUnassigned);
+    final ids = _employeeNames.keys
+        .where((id) => !_hideUnassigned || id.isNotEmpty)
+        .toList()
       ..sort(
         (a, b) => _employeeNames[a]!.toLowerCase().compareTo(
           _employeeNames[b]!.toLowerCase(),
@@ -676,7 +696,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       );
     final monthStart = DateTime(_focusedDate.year, _focusedDate.month, 1);
     final nextMonth = DateTime(_focusedDate.year, _focusedDate.month + 1, 1);
-    int countFor(String? id) => _events
+    int countFor(String? id) => base
         .where((e) => id == null || e.employeeId == id)
         .where(
           (e) => !e.end.isBefore(monthStart) && e.start.isBefore(nextMonth),
@@ -719,7 +739,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       width: double.infinity,
       color: AppColors.surfaceContainerLowest,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: ids.isEmpty
+      child: _employeeNames.isEmpty
           ? Text(
               'No tasks yet. A new task shows as a black bar, and takes the '
               "employee's colour once they press Start work.",
@@ -731,6 +751,41 @@ class _CalendarScreenState extends State<CalendarScreen> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
+                  if (hasUnassigned)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() {
+                          _hideUnassigned = !_hideUnassigned;
+                          // The Unassigned chip goes away, so drop its filter.
+                          if (_hideUnassigned && _employeeFilter == '') {
+                            _employeeFilter = null;
+                          }
+                        }),
+                        icon: Icon(
+                          _hideUnassigned
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          _hideUnassigned
+                              ? 'Show unassigned'
+                              : 'Hide unassigned',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(color: AppColors.outlineVariant),
+                          textStyle: AppTextStyles.bodySm,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                    ),
                   chip(id: null, label: 'All'),
                   for (final id in ids)
                     chip(
@@ -739,7 +794,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       color: _employeeColors[id],
                     ),
                   // Colour key: black = new task, nobody started it yet.
-                  if (_events.any((e) => e.color == kNotStartedBarColor)) ...[
+                  if (base.any((e) => e.color == kNotStartedBarColor)) ...[
                     const SizedBox(width: 6),
                     Container(
                       width: 10,

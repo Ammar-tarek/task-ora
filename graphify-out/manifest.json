@@ -2808,9 +2808,9 @@
     "semantic_hash": ""
   },
   "installer/build_installer.ps1": {
-    "mtime": 1796242909.1312819,
-    "seen": 1796244240.4421034,
-    "ast_hash": "e9406b284e2ad3d3e11b48d391728445",
+    "mtime": 1797186334.467028,
+    "seen": 1797186366.971201,
+    "ast_hash": "4cd21d2de428daee6ebf3be5e039543e",
     "semantic_hash": ""
   },
   "lib/core/widgets/keyboard_aware_sheet.dart": {
