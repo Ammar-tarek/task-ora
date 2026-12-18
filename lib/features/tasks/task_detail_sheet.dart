@@ -19,6 +19,7 @@ import '../../core/repositories/task_status_options_repository.dart';
 import '../../core/repositories/client_repository.dart';
 import '../../core/models/task_model.dart';
 import '../../core/models/task_work_session.dart';
+import 'comment_composer.dart';
 import 'work_time_panel.dart';
 import '../../core/models/profile_model.dart';
 import '../../core/utils/app_time.dart';
@@ -2392,79 +2393,16 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
 
         if (_perms.canAddComment) ...[
           const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _commentCtrl,
-                  maxLines: 2,
-                  minLines: 1,
-                  decoration: InputDecoration(
-                    hintText: 'Add a comment… use @name to mention',
-                    hintStyle: AppTextStyles.bodySm,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: AppColors.outlineVariant),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Insert Link — any commenter (including employees) can add a
-                  // direct link into their comment.
-                  IconButton(
-                    icon: const Icon(
-                      Icons.link,
-                      color: AppColors.gold,
-                      size: 20,
-                    ),
-                    tooltip: 'Insert Link into Comment',
-                    onPressed: _showInsertLinkDialog,
-                  ),
-                  // Internal / visible-to-client toggle — managers/admins only.
-                  if (_perms.canEditFull)
-                    IconButton(
-                      icon: Icon(
-                        _commentIsInternal ? Icons.lock_outline : Icons.public,
-                        color: _commentIsInternal
-                            ? AppColors.primary
-                            : AppColors.onSurfaceVariant,
-                        size: 18,
-                      ),
-                      tooltip: _commentIsInternal
-                          ? 'Internal comment'
-                          : 'Visible to client',
-                      onPressed: () => setState(
-                        () => _commentIsInternal = !_commentIsInternal,
-                      ),
-                    ),
-                  _sendingComment
-                      ? const SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.gold,
-                          ),
-                        )
-                      : IconButton(
-                          icon: const Icon(
-                            Icons.send_rounded,
-                            color: AppColors.gold,
-                          ),
-                          onPressed: _sendComment,
-                        ),
-                ],
-              ),
-            ],
+          CommentComposer(
+            controller: _commentCtrl,
+            sending: _sendingComment,
+            onSend: _sendComment,
+            onInsertLink: _showInsertLinkDialog,
+            isInternal: _commentIsInternal,
+            // Internal / visible-to-client toggle — managers/admins only.
+            onToggleInternal: _perms.canEditFull
+                ? () => setState(() => _commentIsInternal = !_commentIsInternal)
+                : null,
           ),
         ],
         const SizedBox(height: 12),
